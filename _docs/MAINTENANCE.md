@@ -61,7 +61,7 @@ date: 2026-12-02
 | `active_seconds_total` | 当前页面实例从打开到本次上报的累计可见秒数；用于读取快照，不能把多条累计值相加。刷新/重新打开重新计时；BFCache 恢复延续原实例。 |
 | `max_scroll_percent` | 当前页面实例到本次上报为止，视口底部达到的正文最大百分比（0–100）。短文章首屏完整可见时即为 100，不代表确实阅读完毕。 |
 
-Properties 通常按“值及出现次数”展示；它不是现成的每次阅读时长报表。不要把事件次数、参数值的出现次数当作秒数或平均阅读进度。需要跨事件准确求和、按每次页面实例分组时，应导出数据进一步分析；没有新增页面实例或访客专属 ID，因此同一路径多次重开需结合原生会话时间线区分。
+Properties 选择 `article-engagement` 后再选择参数。字符串可按值查看；数值参数在当前后台有 Total / Average / Median / Max / Min，并在下方显示每条事件的完整参数和 Created 时间。筛选单篇文章后，`active_seconds_delta` 的 Total 就是已收到的可见秒数总和。Average 是每段报告的平均值，不是每次阅读的平均时长；`max_scroll_percent` 的 Average 也会重复计入同次阅读的多个快照。不要累加 `active_seconds_total`。需要精确按每次页面实例分组时，可导出进一步分析；没有新增页面实例或访客专属 ID，因此同一路径多次重开需结合原生会话时间线区分。
 单次访问总时长使用 Umami 原生访问指标。它不保证包括最后一页停留，也不保证精确覆盖实际访问；本实现没有重新开发会话系统。
 
 ## 上报、隐私与限制
@@ -73,7 +73,7 @@ Properties 通常按“值及出现次数”展示；它不是现成的每次阅
 - 脚本不可用或请求失败不会阻断文章。没有额外服务器、依赖、公开计数器、提示横幅或弹窗。
 - 没有新增姓名/联系方式收集、指纹代码、cookies、本地存储、专属链接或 `umami.identify()`。Umami 自身按其隐私机制处理匿名会话、IP/浏览器等请求信息；“不新增身份采集”不表示第三方网络请求完全不处理 IP。
 - 自定义事件及每个参数会消耗 Cloud 事件额度；当前每次报告包含 1 个事件和 4 个参数，应在 Usage 中关注用量。不要开启付费试用或升级套餐来测试。
-- 官方公开套餐列有自定义事件和参数，但实际账号权限以当前后台为准。Hobby 公开额度为每月 100,000 事件、1 个网站、保留 6 个月；政策可能变化。
+- 已于 2026-12-02 登录实际账号确认 Billing：当前为 Hobby（$0/月），每月 100,000 事件、1 个网站、保留 6 个月。Events 的 Properties 页可查看本次自定义事件及全部四项参数，无需升级或启用付费试用；额度与政策以后可能变化。
 
 ## 自测
 
@@ -91,5 +91,17 @@ node --test _tests/article-analytics.test.cjs
 ```
 
 已覆盖 12 种计时/上报边界情形。模拟测试不能替代浏览器实测、GitHub Pages 构建结果或 Cloud 后台数据验证。
+
+## 本次验证记录（2026-12-02）
+
+- 功能提交 `4054ca7` 的 GitHub Pages 构建及部署成功：<https://github.com/alt-IGH/alt-IGH.github.io/actions/runs/46797384649>；GitHub API 返回 Pages `built`，部署分支 `main`、根目录 `/`。
+- 首页与两篇文章均为 HTTP 200；首页官方脚本 1 次、自定义脚本 0 次；两篇文章各自官方脚本 1 次、自定义脚本 1 次。线上 JS 与本地文件一致。
+- 仅新增统计入口、JS、测试和此维护说明，未修改原文章、首页、配置、样式和教学 workflows。
+- 在 Edge 实际打开两篇文章后，Cloud Overview 显示 1 位访客、1 次访问、2 次页面浏览；Events 显示 `article-engagement`，Properties 可读 `article_path`、`active_seconds_delta`、`active_seconds_total`、`max_scroll_percent`。
+- 实际记录示例：第一篇的两次 delta 为 30 秒、1 秒，total 为 30 秒、31 秒；第二篇的首条 delta/total 为 14 秒；两篇短文章首屏可见，滚动进度均为 100%。这些是真实后台记录，测试流量没有删除。
+- 第二篇在后台停留数分钟后恢复前台：后续周期报告 delta 为 67 秒、total 为 81 秒，切走时补报 delta 30 秒、total 111 秒；未把后台数分钟算入累计值。Cloud 最终可见 5 条事件，验证了前台周期报告、后台暂停/恢复以及增量累加。
+- Sessions 访问详情实际显示：10:47:20 浏览第一篇，10:48:11 浏览第二篇，后续各条自定义事件按时间排列；原生 Visit duration 为 5 分 20 秒。这个时长包含事件之间的后台间隔，与两篇文章合计已报告的 142 秒可见时间含义不同。
+- Realtime 页面已实际显示两篇文章的浏览时间线与 5 条 `article-engagement` 事件。日常浏览量请使用 Overview 的 Views，避免把实时页面按路径列出的全部事件次数当作纯页面浏览量。
+- 本次没有在本地安装 Ruby/Jekyll；构建验证依靠实际 GitHub Pages 成功结果。统计脚本不可用/抛错、长文章的不同滚动百分比和前进后退缓存通过本地模拟测试覆盖，未将其全部声称为线上浏览器验证；真实断网和强制关闭进程未实测。
 
 参考：<https://docs.umami.is/docs/event-data>、<https://docs.umami.is/docs/tracker-functions>、<https://docs.umami.is/docs/sessions>、<https://docs.umami.is/docs/metric-definitions>、<https://umami.is/pricing>。
