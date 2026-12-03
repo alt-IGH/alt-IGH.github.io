@@ -1,0 +1,8 @@
+/* Shared writing, preview and published prose rhythm. */
+.markdown-body,.toastui-editor-contents,.toastui-editor-ww-container .ProseMirror{font:17px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",SimHei,sans-serif;color:#000}
+.markdown-body p,.toastui-editor-contents p{font:inherit;color:inherit;margin:0}
+.toastui-editor-contents p :not(code){line-height:inherit}
+.markdown-body p+p,.toastui-editor-md-preview .toastui-editor-contents p+p{margin-top:1.85em}
+/* Empty WYSIWYG paragraphs already occupy the empty line. */
+.toastui-editor-ww-container .toastui-editor-contents p+p{margin-top:0}
+@media(max-width:700px){.markdown-body,.toastui-editor-contents,.toastui-editor-ww-container .ProseMirror{font-size:16px}}

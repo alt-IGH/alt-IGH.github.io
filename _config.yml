@@ -8,6 +8,9 @@ author: alt-IGH
 
 # 构建设置
 markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: true
 highlighter: rouge
 permalink: /:year/:month/:day/:title/
 

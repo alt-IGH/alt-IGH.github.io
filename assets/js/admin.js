@@ -1,4 +1,5 @@
 import * as jsyaml from '../vendor/yaml.mjs';
+import {editorLineBreaks} from './editor-line-breaks.js';
 const $ = id => document.getElementById(id);
 const config = window.BLOG_ADMIN || {}, api = config.api?.replace(/\/$/,'');
 const sessionKey='blog-admin-session';
@@ -27,7 +28,7 @@ function saveDraft(manual=false){
 function changed(body=false){if(suppress || !current) return;hasEdits=true;if(body)bodyChanged=true;words();saveDraft().catch(()=>{});}
 function makeEditor(){
   if(editor)return;
-  editor=new toastui.Editor({el:$('editor'),height:'auto',minHeight:'420px',initialEditType:'wysiwyg',language:'zh-CN',previewStyle:innerWidth>700?'vertical':'tab',usageStatistics:false,autofocus:false,placeholder:'开始写作…',customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),toolbarItems:[['heading','bold','italic','strike'],['hr','quote'],['ul','ol','task'],['table','image','link'],['code','codeblock']],hooks:{addImageBlobHook:async(blob,callback)=>{try{if(!['image/png','image/jpeg','image/gif','image/webp'].includes(blob.type)||blob.size>5*1024*1024)throw new Error('请选择 5MB 以内的 PNG、JPEG、GIF 或 WebP 图片'); const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});callback(data,blob.name||'图片');}catch(e){notice(e.message);}return false;}},events:{change:()=>changed(true)}});
+  editor=new toastui.Editor({el:$('editor'),height:'auto',minHeight:'420px',initialEditType:'wysiwyg',plugins:[editorLineBreaks],language:'zh-CN',previewStyle:innerWidth>700?'vertical':'tab',usageStatistics:false,autofocus:false,placeholder:'开始写作…',customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),toolbarItems:[['heading','bold','italic','strike'],['hr','quote'],['ul','ol','task'],['table','image','link'],['code','codeblock']],hooks:{addImageBlobHook:async(blob,callback)=>{try{if(!['image/png','image/jpeg','image/gif','image/webp'].includes(blob.type)||blob.size>5*1024*1024)throw new Error('请选择 5MB 以内的 PNG、JPEG、GIF 或 WebP 图片'); const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});callback(data,blob.name||'图片');}catch(e){notice(e.message);}return false;}},events:{change:()=>changed(true)}});
   const tools=document.createElement('div');tools.className='editor-extra';
   for(const [label,command]of [['撤销','undo'],['重做','redo']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>editor.exec(command);tools.append(b);}
   $('editor').append(tools);
