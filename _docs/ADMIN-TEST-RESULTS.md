@@ -8,18 +8,32 @@
 - 前端 JavaScript 语法检查通过；`git diff --check` 通过。
 - 现有 Edge 浏览器手工操作：新建「浏览器实测文章」、输入正文、自动保存、Ctrl+S、刷新恢复标题正文、发布、显示提交及部署成功、修改标题并重新发布、返回文章列表、删除二次确认及执行删除。检查隔离模拟仓库中测试文章确实创建、更新并移除。
 - 390px 宽 iframe 实际检查：文章列表、搜索框、操作按钮、写作区、手机宽度正文输入、保存提示、Markdown 切换与「预览」标签显示正常，无可见内容横向溢出。界面为中文，正文纯黑黑体。
-- 发布测试全过程使用本地 GitHub API 模拟器，未调用真实仓库写入，未向 Umami 发送测试访问。预览服务在验收后已关闭。
+- 上述 Edge 界面操作使用本地 GitHub API 模拟器。预览服务在验收后已关闭。
 
-## 尚未完成，需外部配置
+## 正式环境验收（同日完成）
 
-- 真实 GitHub OAuth App 的授权与 Worker/KV 部署。
-- 实际仓库发布、图片显示、GitHub Pages 构建及部署后删除验收。
-- 本地没有 Ruby/Jekyll，未运行完整 Jekyll 构建；最终以真实 Pages 构建验收为准。
+- Worker 正式版本 `eefaa8a4-efba-477d-b678-fc0dad52ce8f` 已部署，`AUTH` 已绑定。部署后两项 Secret 名称仍为 `GITHUB_CLIENT_SECRET`、`GITHUB_WRITE_TOKEN`，未读取其值。
+- 前端提交 `5b160d7fea97576789b9fb4c86ce776ebec09981` 的 [Pages 构建成功](https://github.com/alt-IGH/alt-IGH.github.io/actions/runs/47047819847)。管理页、前端配置与 YAML ES module 返回 HTTP 200，ES module 的 Content-Type 正确。
+- 站主亲自在正式管理页完成 GitHub 授权，并确认已登录。公开 API 核对管理员数字 ID 为 `294467295`。匿名读取和写入为 401，非受信任 Origin 为 403，博客来源 OPTIONS 为 204。
+- 本轮电脑控制接口返回“本机连接管道不可用”，站主确认控制连接暂时无法恢复。因此正式增删改通过真实 API 验收，而非声称已经重新手工点击正式界面。
+- API 验收使用已授权的 Cloudflare CLI 创建随机的 20 分钟临时服务器会话，原始会话凭据只存在测试进程内存，不写入文件、代码或输出；验收完成后通过 API 与 CLI 撤销，不影响站主会话。这验证 API 功能，不替代站主亲自完成的 OAuth 登录。
+- 正式测试文章 `Acceptance test 20261203061623-a5ccc4`：新建、嵌入并发布本地 PNG、加载标题/正文/自定义 YAML 属性、修改并保持文件名、旧 SHA 冲突拒绝、删除二次确认及删除均通过。
+- [新建部署成功](https://github.com/alt-IGH/alt-IGH.github.io/actions/runs/47048797240)、[编辑部署成功](https://github.com/alt-IGH/alt-IGH.github.io/actions/runs/47048904350)、[删除部署成功](https://github.com/alt-IGH/alt-IGH.github.io/actions/runs/47049013766)。每一步均等待对应提交的构建成功并检查公开页面；删除后页面 HTTP 404。
+- 发布后的 PNG 返回 `image/png`，逐字节比较与上传数据一致。未发布草稿 `published: false` 被正式 API 拒绝，仓库文章数不变。
+- 远端在本次验收开始时已有 6 篇文章（包括站主新增文章），验收前后逐一比较 Git blob SHA，全部一致。原工作区五篇文章与修改前备份逐字节比较也全部一致。
+- 首页 Umami 脚本 1 次、文章页 Umami 1 次和文章统计脚本 1 次；线上统计 JS 与本地原代码一致，管理页无统计脚本。HTTP 内容验证不执行第三方统计，不人工构造访客事件。
+- 结构化报告在本地忽略目录 `_test-results/live-acceptance.json`，包含 13 项正式检查结果和三个构建链接，不含会话凭据。
+
+## 验证边界
+
+- 实际 GitHub Pages 的 Jekyll 构建已通过；本地仍未安装 Ruby/Jekyll。
+- 草稿输入、保存、刷新恢复已在上一轮真实 Edge 浏览器中验证，正式站点本轮因电脑控制断开未重复这些界面步骤。源码一致。
 - 手机检查是桌面 Edge 的 390px 视口容器，不等于真机测试。系统键盘、触屏拖拽及相册上传待真机验收。
-- 图片 Base64、格式校验与原子提交通过 API 测试；系统剪贴板图片粘贴和文件拖拽由编辑器 hook 接入，未进行系统级手工测试。
+- 图片 Base64、格式校验、真实仓库原子提交及公开文件已验证；系统剪贴板图片粘贴和文件拖拽由编辑器 hook 接入，未进行系统级手工测试。
+- 未进入 Umami 后台核对这次访客会话；验证范围为线上脚本、文章加载配置和全部 12 项原统计逻辑回归测试。
 
 ## 依赖
 
 TOAST UI Editor 3.2.2（MIT，项目于 2026 年归档，界面功能本地固定，不依赖 CDN 在线加载）、js-yaml 5.5.0（MIT）、DOMPurify 3.5.1（Apache-2.0 / MPL-2.0，保留上游许可证文件）。额外使用独立 DOMPurify 清理编辑器 HTML；未来升级应重复上述浏览器和发布测试。
 
-测试脚本及启动方式见 `ADMIN-SETUP.md`。当前管理 API 公开地址留空，未配置时登录按钮禁用并显示配置提示，不会静默降级成未认证写入。
+测试脚本及启动方式见 `ADMIN-SETUP.md`。正式管理 API 已配置，未配置时仍会禁用登录并显示配置提示，不会静默降级成未认证写入。

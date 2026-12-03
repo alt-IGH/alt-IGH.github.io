@@ -2,6 +2,18 @@
 
 博客继续由 Jekyll / GitHub Pages 构建，Pages 设置保持 `main / (root)`。无需改用 Sites 托管。管理入口 `/admin/` 是静态页面，服务端 API 是独立的 Cloudflare Worker；公开页面中只有 Worker 地址，没有任何 GitHub 凭据。
 
+## 当前正式配置（2026-12-03）
+
+- 管理页：<https://alt-igh.github.io/admin/>
+- API：<https://blog-admin-api.weiyi0755.workers.dev>
+- KV 绑定 `AUTH`：`a55d306decdd4d8cb05f62ddfce7c14c`。
+- Client ID 已同步到本地公开变量，两个 Secret 仍只保存在 Cloudflare；部署前后均核对过 Secret 名称。
+- `keep_vars = true` 保留控制台变量；保留原有关闭预览地址和启用运行日志的设置。代码部署不会重建、删除或读取 Secret 的值。
+- 初次正式前端提交 `5b160d7`，实际 GitHub Pages 构建成功。当前站主已亲自确认 GitHub 管理员登录成功。
+- 本机旧分支存在未推送文章提交，因此正式发布使用基于最新远端的隔离工作区 `_tools/deploy`。原工作区的五篇本地文章保持原样，远端新增或修改的文章也保留。后续同步应以最新远端为准，避免推送旧文章或强制推送。
+
+下方是重建服务时的完整配置说明；当前服务已完成配置，无需重复创建密钥或 KV。
+
 ## 为什么需要服务端
 
 GitHub Pages 无法运行 OAuth 回调、保管密钥或校验写入权限。Worker 用 GitHub OAuth 确认登录账户，再以只授权本仓库的细粒度 Token 操作文章。OAuth 只请求 `read:user`，不向浏览器发放 GitHub Token。管理员必须同时匹配 GitHub 数字 ID 和用户名。写入目标固定在 Worker 配置中的仓库和分支，客户端无法指定其他仓库。
@@ -74,4 +86,6 @@ node --input-type=module -e "import('./_tests/preview-server.mjs').then(async m 
 
 `/test-login` 是测试服务器专用的临时身份，生产 Worker 不包含这一路由。`/mobile` 是 390px 宽的预览容器，可核对窄屏；不能替代真机键盘、相册与触摸手势测试。
 
-真实上线验收：新建一篇明确标记的测试文章，保存草稿并刷新，确认公开仓库没有变化；发布并观察 Actions 成功、公开页内容和图片；编辑并检查元数据；删除并确认公开页消失；退出后尝试直接请求写入应为 401。当前需要站主配置 OAuth、Worker 和仓库 Token 后才能执行这部分，不能用本地模拟代替真实部署验收。
+真实上线验收：新建一篇明确标记的测试文章，保存草稿并刷新，确认公开仓库没有变化；发布并观察 Actions 成功、公开页内容和图片；编辑并检查元数据；删除并确认公开页消失；退出后尝试直接请求写入应为 401。正式 API、图片和三轮 Pages 部署已验收，范围详见 `ADMIN-TEST-RESULTS.md`。
+
+仅限站主主动执行的正式 API 验收工具：`node --use-env-proxy _tests/production-acceptance.mjs --live`。它要求已登录的 Cloudflare CLI（通过 `_admin-service/node_modules` 中锁定的 Wrangler），创建短期验收会话，真实发布独立测试文章和 PNG、编辑、检查部署、删除文章、核对所有既有文章 SHA 并撤销会话。默认不加 `--live` 会拒绝运行。此工具不代替正常 OAuth 登录和浏览器界面测试；文章删除后图片仍需按报告路径单独清理，避免误删共享图片。
