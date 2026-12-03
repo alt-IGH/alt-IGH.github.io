@@ -1,0 +1,77 @@
+# 内置写作与发布：配置及维护
+
+博客继续由 Jekyll / GitHub Pages 构建，Pages 设置保持 `main / (root)`。无需改用 Sites 托管。管理入口 `/admin/` 是静态页面，服务端 API 是独立的 Cloudflare Worker；公开页面中只有 Worker 地址，没有任何 GitHub 凭据。
+
+## 为什么需要服务端
+
+GitHub Pages 无法运行 OAuth 回调、保管密钥或校验写入权限。Worker 用 GitHub OAuth 确认登录账户，再以只授权本仓库的细粒度 Token 操作文章。OAuth 只请求 `read:user`，不向浏览器发放 GitHub Token。管理员必须同时匹配 GitHub 数字 ID 和用户名。写入目标固定在 Worker 配置中的仓库和分支，客户端无法指定其他仓库。
+
+浏览器收到的是随机的 8 小时管理会话，保存在 sessionStorage；服务端 KV 仅保存该随机值的 SHA-256 摘要及账户、有效期。OAuth 回调使用短期 state，并通过浏览器持有的 verifier 兑换一次性登录码。使用跨域 Bearer 会话，避免第三方 Cookie 被浏览器阻止。CORS 只允许博客域名。
+
+## 需要站主完成的配置
+
+密钥只在 Cloudflare 的 Secret 输入处填写，不要发在聊天中、写进 admin-config.js、wrangler.toml 或提交到仓库。
+
+1. 在 Cloudflare 创建 Worker `blog-admin-api` 和一个 Workers KV 命名空间。在 `_admin-service/wrangler.toml` 中将 `AUTH` 的 `id` 改为该命名空间 ID。ID 不是密钥。
+2. 创建 GitHub OAuth App：主页 `https://alt-igh.github.io`，回调地址 `https://你的Worker域名/auth/callback`。将 Client ID 作为 Worker 普通变量 `GITHUB_CLIENT_ID`，Client Secret 作为 **Secret** `GITHUB_CLIENT_SECRET`。
+3. 创建 GitHub **fine-grained personal access token**，Repository access 仅选择 `alt-IGH.github.io`，Repository permissions 设置 **Contents: Read and write**、**Actions: Read-only**，Metadata 为默认只读。设置合理有效期。将其作为 Worker **Secret** `GITHUB_WRITE_TOKEN`。不需要管理仓库、工作流写入或账户全局权限。
+4. 核对 `ADMIN_LOGIN` 和 `ADMIN_ID`。当前按仓库提交身份配置为 `alt-IGH / 294467295`；可通过 `https://api.github.com/users/alt-IGH` 核对公开数字 ID。核对域名、`ADMIN_URL`、目标仓库与分支。项目型 Pages 如有子路径，应同时配置 `SITE_BASEURL` 与前端路径。
+5. 安装 Node.js LTS，在本项目打开终端，使用以下命令完成 Worker 部署。生产部署前应先用自己的测试仓库验收。
+
+```powershell
+cd _admin-service
+npx wrangler login
+npx wrangler kv namespace create AUTH
+# 将输出的命名空间 ID 填入 wrangler.toml
+npx wrangler secret put GITHUB_CLIENT_SECRET
+npx wrangler secret put GITHUB_WRITE_TOKEN
+npx wrangler deploy
+```
+
+`wrangler.toml` 需要补充 `GITHUB_CLIENT_ID = "你的Client ID"` 到 `[vars]` 区域。不要把 Secret 放到 `[vars]`。如果已有 KV，跳过创建命令并填写已有 ID。
+
+6. 修改 `assets/js/admin-config.js`，仅填写公开地址：
+
+```js
+window.BLOG_ADMIN = Object.freeze({ api: 'https://你的Worker域名' });
+```
+
+7. 将代码按原流程提交并推送到 `main`，等待 Pages 部署，然后在首页点击「管理」，由站主亲自完成 GitHub 授权。验证后登录状态下首页会出现「新建文章」，文章页出现「编辑本文」。需要同一浏览器标签页保持会话；新标签页可能需要再次登录。
+
+配置参考：[GitHub OAuth 授权](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)、[Git Trees API](https://docs.github.com/en/rest/git/trees)、[Cloudflare Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)。
+
+## 写作与数据规则
+
+- 富文本为默认界面，底部可切换 Markdown / WYSIWYG。Markdown 模式带实时预览；手机使用预览标签切换。支持快捷键撤销、重做，也提供可见按钮。
+- 草稿使用 IndexedDB，只保存在本浏览器，按已验证的管理员账户区分。图片粘贴、拖拽或上传时先变成草稿内的数据，不会提前上传。清除浏览器数据、隐私模式关闭或更换设备会失去本地草稿；请使用「导出备份」。退出登录不会删除草稿；再次登录后可恢复。草稿不是跨设备同步或本地磁盘加密存储，同一系统账户的其他使用者可访问浏览器数据。
+- 每次输入自动排队保存，Ctrl/⌘+S 可手动保存。刷新会恢复当前已落盘草稿；突然断电时尚未完成的 IndexedDB 事务不作绝对保证。保存失败会明确提示，发布失败保留草稿。
+- 新文章使用 `YYYY-MM-DD-标题标识.md`；同名拒绝覆盖。修改保留原文件路径，因此改标题或显示日期不会改变现有链接。GitHub Pages 继续按 Jekyll 原有日期规则排序。
+- 编辑时载入全部 YAML 属性，可展开「文章属性」维护。日期包含时间时，未改变日期则保留原时间。YAML 的注释与排版会被规范化。对于 Kramdown 专用语法、Liquid 和复杂原生 HTML，请优先使用 Markdown 模式；富文本转换不保证保留非标准扩展的全部格式。未改正文时提交原始正文，避免无意义转换。
+- 发布前校验日期、内容和 `published` 属性。未来文章或 `published: false` 应保留为本地草稿，API 拒绝上传。
+- 本地图片最多 5MB/张、12 张/次，请求总量最多约 12MB（含 Base64）；支持 PNG、JPEG、GIF、WebP，校验文件头。文章和图片在同一 Git tree/commit 中发布。外链图片由原网址提供。
+- 首先检查原文 blob SHA，再生成 tree 和 commit，最后以 `force: false` 更新分支。并发更改会拒绝提交，要求重新加载合并。不会自动覆盖其他设备的修改。
+- 发布后查询与该 commit SHA 匹配的 `pages build and deployment`；等待过久或读取失败时给出明确状态和 Actions 入口，不将“提交成功”等同于“部署成功”。
+- 网络在 GitHub 完成写入后断开时，结果可能未确认：先查看仓库及部署，再重试。新文章重试不会覆盖同名文章，旧文章重试会被 SHA 检查拦截。
+- 删除要求确认对话框，删除原文需要匹配 SHA，并通过 Git 提交触发部署。删除可通过 Git 历史恢复。图片不会随文章自动清理，避免破坏其他文章引用。
+- `/admin/` 独立布局且没有统计脚本，编辑与预览不计访客统计。原有文章统计脚本未修改。
+
+## 备份、恢复与测试
+
+修改前完整复制（排除 `.git`）保存在 `_backups/before-admin-*`。备份、旧本地发布器、服务端代码、测试与维护文档都排除在 Jekyll 构建中；备份和旧发布器也被 Git 忽略。旧发布器保留用于回溯，不再作为管理入口。
+
+自动化测试：Node 18+ 环境可以运行：
+
+```powershell
+node --input-type=module -e "import('./_tests/admin.test.mjs').then(async m => console.log(await m.run()))"
+node --test _tests/article-analytics.test.cjs
+```
+
+隔离本地浏览器验收服务器（不访问真实 GitHub、不会写入现有文章）：
+
+```powershell
+node --input-type=module -e "import('./_tests/preview-server.mjs').then(async m => { await m.start(process.cwd()); console.log('http://127.0.0.1:18764/test-login') })"
+```
+
+`/test-login` 是测试服务器专用的临时身份，生产 Worker 不包含这一路由。`/mobile` 是 390px 宽的预览容器，可核对窄屏；不能替代真机键盘、相册与触摸手势测试。
+
+真实上线验收：新建一篇明确标记的测试文章，保存草稿并刷新，确认公开仓库没有变化；发布并观察 Actions 成功、公开页内容和图片；编辑并检查元数据；删除并确认公开页消失；退出后尝试直接请求写入应为 401。当前需要站主配置 OAuth、Worker 和仓库 Token 后才能执行这部分，不能用本地模拟代替真实部署验收。

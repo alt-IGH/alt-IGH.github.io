@@ -1,0 +1,4 @@
+.markdown-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",SimHei,sans-serif;color:#000;line-height:1.85}
+.blog-admin-entry{position:absolute;top:18px;right:24px;display:flex;gap:20px;font:14px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif}
+.blog-admin-entry a{color:#666;text-decoration:none}.blog-admin-entry a:hover{color:#000}
+@media(max-width:600px){.blog-admin-entry{position:relative;justify-content:flex-end;top:0;right:0;padding:16px 20px}}

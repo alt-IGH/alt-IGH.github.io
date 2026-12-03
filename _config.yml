@@ -22,6 +22,16 @@ plugins:
 # 文章显示设置
 show_excerpts: true
 
+exclude:
+  - _backups
+  - _local-publisher
+  - _admin-service
+  - _tests
+  - _docs
+  - node_modules
+  - package.json
+  - package-lock.json
+
 # 默认值
 defaults:
   - scope:

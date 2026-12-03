@@ -36,3 +36,14 @@
 ehthumbs.db
 Thumbs.db
 
+# Private local data and development artifacts
+_backups/
+_local-publisher/
+node_modules/
+.dev.vars*
+.env*
+.wrangler/
+_site/
+_test-results/
+_tools/
+

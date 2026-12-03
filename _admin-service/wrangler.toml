@@ -1,0 +1,25 @@
+name = "blog-admin-api"
+main = "worker.mjs"
+compatibility_date = "2026-12-03"
+workers_dev = true
+preview_urls = false
+keep_vars = true
+
+[observability]
+enabled = true
+
+[vars]
+SITE_ORIGIN = "https://alt-igh.github.io"
+ADMIN_URL = "https://alt-igh.github.io/admin/"
+ADMIN_LOGIN = "alt-IGH"
+ADMIN_ID = "294467295"
+REPO_OWNER = "alt-IGH"
+REPO_NAME = "alt-IGH.github.io"
+REPO_BRANCH = "main"
+SITE_BASEURL = ""
+GITHUB_CLIENT_ID = "Ov23liEiSDMP5w02i0B3"
+# Store GITHUB_CLIENT_SECRET and GITHUB_WRITE_TOKEN with wrangler secret put.
+
+[[kv_namespaces]]
+binding = "AUTH"
+id = "a55d306decdd4d8cb05f62ddfce7c14c"
