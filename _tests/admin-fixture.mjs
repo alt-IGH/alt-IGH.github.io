@@ -22,6 +22,7 @@ export function fixture(){
     if(route.startsWith('/git/commits/')&&method==='GET')return ok(commits.get(route.split('/').pop()));
     if(route.startsWith('/git/trees/')&&method==='GET')return ok({tree:trees.get(route.split('/').pop())});
     if(route.startsWith('/contents/')){const path=route.slice('/contents/'.length),body=files.get(path);return body===undefined?ok({},404):ok({content:Buffer.from(body).toString('base64'),sha:sha(body)});}
+    if(route.startsWith('/git/blobs/')&&method==='GET'){const body=blobs.get(route.split('/').pop());return body===undefined?ok({},404):ok({content:Buffer.from(body).toString('base64')});}
     if(route==='/git/blobs'){const content=Buffer.from(data.content,'base64');const id=sha(content);blobs.set(id,content);return ok({sha:id});}
     if(route==='/git/trees'&&method==='POST'){const entries=new Map(trees.get(data.base_tree).map(e=>[e.path,e]));for(const change of data.tree){if(change.sha===null){entries.delete(change.path);continue;}const id=change.sha||sha(change.content);if(change.content!==undefined)blobs.set(id,change.content);entries.set(change.path,{path:change.path,type:'blob',mode:'100644',sha:id});}const id=sha('tree'+ ++sequence);trees.set(id,[...entries.values()]);return ok({sha:id});}
     if(route==='/git/commits'&&method==='POST'){const id=sha('commit'+ ++sequence);commits.set(id,{tree:{sha:data.tree},parents:data.parents});return ok({sha:id});}

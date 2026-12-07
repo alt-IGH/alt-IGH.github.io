@@ -10,7 +10,7 @@ title: hi
     <li>
       <a href="{{ post.url }}">{{ post.title }}</a>
       <span style="color: #666; font-size: 0.9rem;">
-        ({{ post.date | date: "%Y年%m月%d日" }})
+        ({% include publication-time.html date=post.date %})
       </span>
     </li>
   {% endfor %}

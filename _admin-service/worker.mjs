@@ -1,4 +1,5 @@
 import {fail, postPath, parsePost, serializePost, newPath} from './content.mjs';
+import {publicationTime} from '../assets/js/publication-time.mjs';
 const json = (data, status=200) => new Response(JSON.stringify(data), {status, headers:{'Content-Type':'application/json; charset=utf-8'}});
 const random = () => crypto.randomUUID() + crypto.randomUUID();
 const hash = async value => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -73,7 +74,8 @@ async function route(req, env, url, fetcher) {
   const treeAt=async head=>{const commit=await gh(base+'/git/commits/'+head); const tree=await gh(base+'/git/trees/'+commit.tree.sha+'?recursive=1'); if(tree.truncated) fail('仓库目录过大，无法安全处理'); return {entries:tree.tree,tree:commit.tree.sha};};
   if (url.pathname === '/posts' && req.method === 'GET') {
     const head=(await ref()).object.sha, {entries}=await treeAt(head);
-    const posts=entries.filter(e=>e.type==='blob' && /^_posts\/[^/]+\.md$/.test(e.path));
+    // Jekyll's existing tie order is descending path; retain it during stable date sorting.
+    const posts=entries.filter(e=>e.type==='blob' && /^_posts\/[^/]+\.md$/.test(e.path)).sort((a,b)=>a.path>b.path?-1:a.path<b.path?1:0);
     // Sequential batches avoid exhausting Worker subrequest limits.
     return json({posts: posts.map(e=>({path:e.path,sha:e.sha})),head});
   }
@@ -91,11 +93,17 @@ async function route(req, env, url, fetcher) {
   if (url.pathname === '/post' && ['POST','DELETE'].includes(req.method)) {
     const post=await readJson(), isDelete=req.method==='DELETE';
     if (isDelete && !post.path) fail('删除必须指定原文章路径');
-    let raw=isDelete ? null : serializePost(post);
+    const now = new Date();
+    let raw=isDelete ? null : serializePost(post,null,now);
     const head=(await ref()).object.sha, {entries,tree:baseTree}=await treeAt(head);
-    const path=post.path ? postPath(post.path) : newPath(post);
+    const path=post.path ? postPath(post.path) : newPath({...post,date:publicationTime(now).slice(0,10)});
     const existing=entries.find(e=>e.path===path);
     if (post.path ? !existing || !post.sha || existing.sha!==post.sha : existing) fail('原文已更改或文件已存在，请重新加载后合并；本地草稿仍保留',409);
+    if (!isDelete && existing) {
+      const blob=await gh(base+'/git/blobs/'+existing.sha);
+      const original=parsePost(decode(blob.content),path,existing.sha);
+      raw=serializePost(post,original,now);
+    }
     const changes=[];
     if (isDelete) { if (!post.path || post.confirm !== post.path) fail('删除必须二次确认'); changes.push({path,mode:'100644',type:'blob',sha:null}); }
     else {

@@ -7,6 +7,7 @@ url: "https://alt-IGH.github.io"
 author: alt-IGH
 
 # 构建设置
+timezone: Asia/Shanghai
 markdown: kramdown
 kramdown:
   input: GFM
