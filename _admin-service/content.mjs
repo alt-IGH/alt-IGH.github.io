@@ -14,19 +14,26 @@ export function parsePost(raw, path, sha) {
   const publishedAt = publicationTime(dateValue), publishedTimestamp = publicationTimestamp(dateValue);
   return {path, sha, title: String(attrs.title || ''), date: publishedAt.slice(0,10), publishedAt, publishedTimestamp, attrs, body: match[2].replace(/^\r?\n/, ''), original: raw};
 }
-export function serializePost(post, original = null, now = new Date()) {
-  if (!post.title?.trim() || post.title.length > 200 || typeof post.body !== 'string' || !post.body.trim()) fail('请填写标题和正文（标题最多 200 字）');
+export function validatePost(post) {
+  if (typeof post.title !== 'string' || post.title.length > 200) fail('标题最多 200 字');
+  if (typeof post.body !== 'string' || !post.body.trim()) fail('请填写正文');
   const attrs = post.attrs || {};
   if (typeof attrs !== 'object' || Array.isArray(attrs)) fail('属性必须为 YAML 对象');
-  if (attrs.published !== undefined && attrs.published !== true) fail('未发布内容请保存在本地草稿，不得上传公开仓库');
+  if (attrs.published !== undefined && attrs.published !== true) fail('未公开的内容请保存为草稿或私密文章');
+  return attrs;
+}
+export function serializePost(post, original = null, now = new Date()) {
+  const attrs = validatePost(post);
   const metadata = {...attrs, layout: attrs.layout || 'post', title: post.title.trim()};
   // Only the server's repository snapshot can supply an existing date.
   delete metadata.date;
   if (!original) metadata.date = publicationTime(now) + ' +0800';
   else if (Object.hasOwn(original.attrs, 'date')) metadata.date = original.attrs.date;
-  return '---\n' + dump(metadata, {schema:JSON_SCHEMA, lineWidth:-1, noRefs:true}) + '---\n\n' + post.body + '\n';
+  const title = metadata.title ? '' : 'title: ""\n';
+  if (title) delete metadata.title;
+  return '---\n' + title + dump(metadata, {schema:JSON_SCHEMA, lineWidth:-1, noRefs:true}) + '---\n\n' + post.body + '\n';
 }
 export function newPath(post) {
-  const slug = post.title.trim().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'').slice(0,60) || 'post';
+  const slug = String(post.title || '').trim().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'').slice(0,60) || 'post';
   return `_posts/${post.date}-${slug}.md`;
 }

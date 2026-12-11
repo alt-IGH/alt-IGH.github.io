@@ -1,7 +1,29 @@
 // Test-only GitHub emulator. Never included by Jekyll or the production Worker.
 import {createHash} from 'node:crypto';
 import {createHandler} from '../_admin-service/worker.mjs';
+import {NoteLibrary} from '../_admin-service/notes.mjs';
 export const digest=value=>createHash('sha256').update(value).digest('base64url');
+export async function bindNotes(env) {
+  const {DatabaseSync} = await import('node:sqlite');
+  const database = new DatabaseSync(':memory:');
+  const library = new NoteLibrary({storage:{
+    sql:{exec(query,...bindings) {
+      const statement = database.prepare(query);
+      if (!statement.columns().length) {
+        statement.run(...bindings);
+        return {toArray:()=>[]};
+      }
+      const rows = statement.all(...bindings);
+      return {toArray:()=>rows};
+    }},
+    transactionSync(action) {
+      database.exec('BEGIN');
+      try {const result=action();database.exec('COMMIT');return result;}
+      catch (error) {database.exec('ROLLBACK');throw error;}
+    }
+  }});
+  env.NOTES={idFromName:id=>id,get:()=>library};
+}
 const sha=value=>createHash('sha1').update(value).digest('hex');
 export function fixture(){
   const kv=new Map(), blobs=new Map(), trees=new Map(), commits=new Map();let sequence=0;

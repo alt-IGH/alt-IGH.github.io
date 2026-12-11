@@ -1,5 +1,8 @@
-import {fail, postPath, parsePost, serializePost, newPath} from './content.mjs';
+import {fail, postPath, parsePost, validatePost, serializePost, newPath} from './content.mjs';
 import {publicationTime} from '../assets/js/publication-time.mjs';
+import {noteIdPattern} from './notes.mjs';
+export {NoteLibrary} from './notes.mjs';
+const SESSION_SECONDS = 90 * 24 * 60 * 60;
 const json = (data, status=200) => new Response(JSON.stringify(data), {status, headers:{'Content-Type':'application/json; charset=utf-8'}});
 const random = () => crypto.randomUUID() + crypto.randomUUID();
 const hash = async value => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -60,15 +63,18 @@ async function route(req, env, url, fetcher) {
     const {code,verifier}=await readJson(), data=await kvGet('exchange:'+code);
     if (!data || typeof verifier !== 'string' || await hash(verifier)!==data.challenge) fail('登录验证失败，请重新登录',401);
     await env.AUTH.delete('exchange:'+code);
-    const token=random(), expires=Date.now()+8*3600*1000;
-    await put('session:'+await hash(token),{login:data.login,id:data.id,expires},8*3600);
+    const token=random(), expires=Date.now()+SESSION_SECONDS*1000;
+    await put('session:'+await hash(token),{login:data.login,id:data.id,expires},SESSION_SECONDS);
     return json({token,login:data.login,expires});
   }
   const token=req.headers.get('Authorization')?.replace(/^Bearer /,'');
   const session=token && await kvGet('session:'+await hash(token));
-  if (!session || session.expires < Date.now() || String(session.id)!==String(env.ADMIN_ID)) fail('请先以管理员身份登录',401);
+  if (!session || session.expires <= Date.now() || String(session.id)!==String(env.ADMIN_ID) || session.login.toLowerCase()!==env.ADMIN_LOGIN.toLowerCase()) fail('请先以管理员身份登录',401);
   if (url.pathname === '/session' && req.method === 'GET') return json({login:session.login,expires:session.expires});
   if (url.pathname === '/session' && req.method === 'DELETE') {await env.AUTH.delete('session:'+await hash(token)); return json({ok:true});}
+  if (url.pathname === '/notes' || url.pathname === '/note') {
+    return env.NOTES.get(env.NOTES.idFromName(String(session.id))).fetch(req);
+  }
   const base=`/repos/${env.REPO_OWNER}/${env.REPO_NAME}`, branch=env.REPO_BRANCH || 'main';
   const ref=()=>gh(base+'/git/ref/heads/'+encodeURIComponent(branch));
   const treeAt=async head=>{const commit=await gh(base+'/git/commits/'+head); const tree=await gh(base+'/git/trees/'+commit.tree.sha+'?recursive=1'); if(tree.truncated) fail('仓库目录过大，无法安全处理'); return {entries:tree.tree,tree:commit.tree.sha};};
@@ -92,21 +98,35 @@ async function route(req, env, url, fetcher) {
   }
   if (url.pathname === '/post' && ['POST','DELETE'].includes(req.method)) {
     const post=await readJson(), isDelete=req.method==='DELETE';
+    if (!post || typeof post !== 'object' || Array.isArray(post)) fail('文章数据无效');
     if (isDelete && !post.path) fail('删除必须指定原文章路径');
+    if (!isDelete) validatePost(post);
+    if (post.path) postPath(post.path);
     const now = new Date();
-    let raw=isDelete ? null : serializePost(post,null,now);
+    const noteId=post.noteId;
+    if (noteId !== undefined && (isDelete || post.path || typeof noteId !== 'string' || !noteIdPattern.test(noteId))) fail('随手记编号无效');
+    const publishedAt=publicationTime(now);
     const head=(await ref()).object.sha, {entries,tree:baseTree}=await treeAt(head);
-    const path=post.path ? postPath(post.path) : newPath({...post,date:publicationTime(now).slice(0,10)});
+    const day=publishedAt.slice(0,10);
+    const noteSuffix=noteId ? '-note-'+noteId+'.md' : '';
+    const publishedNote=noteId && entries.find(e=>e.path.startsWith('_posts/') && e.path.endsWith(noteSuffix));
+    if (publishedNote) {
+      const blob=await gh(base+'/git/blobs/'+publishedNote.sha);
+      const original=parsePost(decode(blob.content),publishedNote.path,publishedNote.sha);
+      return json({path:original.path,commit:head,title:original.title,publishedAt:original.publishedAt});
+    }
+    const path=post.path ? postPath(post.path) : noteId ? '_posts/'+day+noteSuffix : newPath({...post,date:day});
     const existing=entries.find(e=>e.path===path);
     if (post.path ? !existing || !post.sha || existing.sha!==post.sha : existing) fail('原文已更改或文件已存在，请重新加载后合并；本地草稿仍保留',409);
+    let original=null;
     if (!isDelete && existing) {
       const blob=await gh(base+'/git/blobs/'+existing.sha);
-      const original=parsePost(decode(blob.content),path,existing.sha);
-      raw=serializePost(post,original,now);
+      original=parsePost(decode(blob.content),path,existing.sha);
     }
     const changes=[];
     if (isDelete) { if (!post.path || post.confirm !== post.path) fail('删除必须二次确认'); changes.push({path,mode:'100644',type:'blob',sha:null}); }
     else {
+      let raw=serializePost(post,original,now);
       const images=[...new Set(raw.match(/data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+/g)||[])];
       if(images.length>12) fail('单次发布最多 12 张本地图片');
       for (const image of images) {
@@ -127,7 +147,7 @@ async function route(req, env, url, fetcher) {
     const commit=await gh(base+'/git/commits','POST',{message:(isDelete?'Delete ':post.path?'Update ':'Publish ')+path,tree:tree.sha,parents:[head]});
     await gh(base+'/git/refs/heads/'+encodeURIComponent(branch),'PATCH',{sha:commit.sha,force:false});
     // New content SHA comes from the actual tree, never assumed from user input.
-    return json({path,commit:commit.sha,url:`https://github.com/${env.REPO_OWNER}/${env.REPO_NAME}/commit/${commit.sha}`});
+    return json({path,commit:commit.sha,title:post.title?.trim(),publishedAt:original?.publishedAt || publishedAt,url:`https://github.com/${env.REPO_OWNER}/${env.REPO_NAME}/commit/${commit.sha}`});
   }
   fail('接口不存在',404);
 }

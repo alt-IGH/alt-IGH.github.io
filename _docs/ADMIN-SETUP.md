@@ -18,7 +18,7 @@
 
 GitHub Pages 无法运行 OAuth 回调、保管密钥或校验写入权限。Worker 用 GitHub OAuth 确认登录账户，再以只授权本仓库的细粒度 Token 操作文章。OAuth 只请求 `read:user`，不向浏览器发放 GitHub Token。管理员必须同时匹配 GitHub 数字 ID 和用户名。写入目标固定在 Worker 配置中的仓库和分支，客户端无法指定其他仓库。
 
-浏览器收到的是随机的 8 小时管理会话，保存在 sessionStorage；服务端 KV 仅保存该随机值的 SHA-256 摘要及账户、有效期。OAuth 回调使用短期 state，并通过浏览器持有的 verifier 兑换一次性登录码。使用跨域 Bearer 会话，避免第三方 Cookie 被浏览器阻止。CORS 只允许博客域名。
+新登录会得到有效期 90 天的随机管理会话，保存在博客源的 localStorage，供同一浏览器刷新、重开和跨标签页恢复。已有旧会话沿用原到期时间。Worker 的 AUTH KV 按令牌哈希保存会话，退出时删除服务端会话和浏览器令牌。OAuth 的 state、verifier 和一次性登录码继续短期有效。首页会先向 Worker 验证会话，再显示管理员操作。
 
 ## 需要站主完成的配置
 
@@ -48,7 +48,13 @@ npx wrangler deploy
 window.BLOG_ADMIN = Object.freeze({ api: 'https://你的Worker域名' });
 ```
 
-7. 将代码按原流程提交并推送到 `main`，等待 Pages 部署，然后在首页点击「管理」，由站主亲自完成 GitHub 授权。验证后登录状态下首页会出现「新建文章」，文章页出现「编辑本文」。需要同一浏览器标签页保持会话；新标签页可能需要再次登录。
+7. 将代码按原流程提交并推送到 `main`，等待 Pages 部署，然后在首页点击「管理」，由站主亲自完成 GitHub 授权。回到电脑端首页会看到随手记和文章编辑链接，文章页会出现「编辑本文」。同一浏览器的新标签页会自动验证已保存的登录状态。
+
+## 首页随手记
+
+- 公开发文继续写入 `_posts`，图片由现有 GitHub 发布流程转为站内附件，发布时间以 Worker 的北京时间为准。保存草稿或私密文章时，内容及图片通过管理员接口同步到 `NOTES` Durable Object 的私有 SQLite 数据库。部署 Worker 时 Wrangler 会自动创建该绑定的存储。
+- 输入先写入浏览器的 IndexedDB，稍后同步云端。另一台设备可在电脑首页的「草稿与私密文章」打开已同步的内容。并发修改触发冲突时，当前修改会另存一条。有待同步的本地草稿时，重新打开首页并联网会继续尝试同步。单条随手记同步上限为 7 MB（含图片）。
+- 管理页原有的整篇文章编辑草稿仍按原方式保存在浏览器。首页随手记使用独立的草稿列表。
 
 配置参考：[GitHub OAuth 授权](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)、[Git Trees API](https://docs.github.com/en/rest/git/trees)、[Cloudflare Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)。
 

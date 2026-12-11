@@ -1,23 +1,26 @@
 import * as jsyaml from '../vendor/yaml.mjs';
 import {editorLineBreaks} from './editor-line-breaks.js';
 import {publicationTime, comparePublication} from './publication-time.mjs';
+import {api, adminRequest, sessionKey, sessionToken, setSession} from './admin-session.mjs';
+import {imageData, wordCount} from './writing-tools.mjs';
 const $ = id => document.getElementById(id);
-const config = window.BLOG_ADMIN || {}, api = config.api?.replace(/\/$/,'');
-const sessionKey='blog-admin-session';
-let token=sessionStorage.getItem(sessionKey), user, editor, current, list=[], drafts=[], tab='published', suppress=false, bodyChanged=false, hasEdits=false, pendingSave=Promise.resolve(), busy=false, generation=0, pollTimer;
+let user, editor, current, list=[], drafts=[], tab='published', suppress=false, bodyChanged=false, hasEdits=false, pendingSave=Promise.resolve(), busy=false, generation=0, pollTimer;
 const notice=(message)=>{$('notice').textContent=message;};
 const show=id=>{for(const name of ['login','library','writing']) $(name).hidden=name!==id;};
 async function request(path, options={}) {
-  const response=await fetch(api+path,{...options,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
-  const data=await response.json();
-  if(!response.ok) {if(response.status===401){sessionStorage.removeItem(sessionKey);token=null;show('login');} throw new Error(data.message || '请求失败');}
-  return data;
+  try {return await adminRequest(path,options);}
+  catch(error) {if(error.status===401 && !sessionToken()) hideAdmin(); throw error;}
 }
+function hideAdmin(){
+  user=null;current=null;editor?.setMarkdown('');$('identity').textContent='';$('logout').hidden=true;
+  generation++;clearTimeout(pollTimer);show('login');
+}
+window.addEventListener('storage',event=>{if(event.key===sessionKey && !sessionToken())hideAdmin();});
 function dbOpen(){return new Promise((resolve,reject)=>{const r=indexedDB.open('blog-private-writing',1);r.onupgradeneeded=()=>r.result.createObjectStore('drafts',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 const dbPromise=dbOpen();
 async function store(mode, action){const db=await dbPromise;return new Promise((resolve,reject)=>{const tx=db.transaction('drafts',mode), r=action(tx.objectStore('drafts'));let result;r.onsuccess=()=>{result=r.result;};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
 function values(){return {...current,title:$('title').value,body:bodyChanged?editor.getMarkdown():current.body,attrsText:$('attrs').value,updated:Date.now(),owner:user.login.toLowerCase()};}
-function words(){const md=bodyChanged?editor.getMarkdown():current?.body||'';const han=(md.match(/\p{Script=Han}/gu)||[]).length;const other=(md.replace(/\p{Script=Han}/gu,' ').match(/[\p{L}\p{N}]+/gu)||[]).length;$('word-count').textContent=`${han+other} 字 / 词`;}
+function words(){const md=bodyChanged?editor.getMarkdown():current?.body||'';$('word-count').textContent=`${wordCount(md)} 字 / 词`;}
 function saveDraft(manual=false){
   if(!current || !user) return Promise.resolve();
   if(!hasEdits && !manual) return Promise.resolve();
@@ -28,7 +31,7 @@ function saveDraft(manual=false){
 function changed(body=false){if(suppress || !current) return;hasEdits=true;if(body)bodyChanged=true;words();saveDraft().catch(()=>{});}
 function makeEditor(){
   if(editor)return;
-  editor=new toastui.Editor({el:$('editor'),height:'auto',minHeight:'420px',initialEditType:'wysiwyg',plugins:[editorLineBreaks],language:'zh-CN',previewStyle:innerWidth>700?'vertical':'tab',usageStatistics:false,autofocus:false,placeholder:'开始写作…',customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),toolbarItems:[['heading','bold','italic','strike'],['hr','quote'],['ul','ol','task'],['table','image','link'],['code','codeblock']],hooks:{addImageBlobHook:async(blob,callback)=>{try{if(!['image/png','image/jpeg','image/gif','image/webp'].includes(blob.type)||blob.size>5*1024*1024)throw new Error('请选择 5MB 以内的 PNG、JPEG、GIF 或 WebP 图片'); const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});callback(data,blob.name||'图片');}catch(e){notice(e.message);}return false;}},events:{change:()=>changed(true)}});
+  editor=new toastui.Editor({el:$('editor'),height:'auto',minHeight:'420px',initialEditType:'wysiwyg',plugins:[editorLineBreaks],language:'zh-CN',previewStyle:innerWidth>700?'vertical':'tab',usageStatistics:false,autofocus:false,placeholder:'开始写作…',customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),toolbarItems:[['heading','bold','italic','strike'],['hr','quote'],['ul','ol','task'],['table','image','link'],['code','codeblock']],hooks:{addImageBlobHook:async(blob,callback)=>{try{callback(await imageData(blob),blob.name||'图片');}catch(e){notice(e.message);}return false;}},events:{change:()=>changed(true)}});
   const tools=document.createElement('div');tools.className='editor-extra';
   for(const [label,command]of [['撤销','undo'],['重做','redo']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>editor.exec(command);tools.append(b);}
   $('editor').append(tools);
@@ -103,7 +106,7 @@ $('published').onclick=()=>{tab='published';render();};$('drafts').onclick=()=>{
 $('fullscreen').onclick=()=>{document.body.classList.toggle('focus');$('fullscreen').textContent=document.body.classList.contains('focus')?'退出全屏':'全屏写作';};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&current){e.preventDefault();saveDraft(true).catch(()=>{});}if(e.key==='Escape')document.body.classList.remove('focus');});
 $('export').onclick=()=>{try{const p=values(),attrs={...parseAttrs(),title:p.title};delete attrs.date;if(p.path&&Object.hasOwn(current.attrs,'date'))attrs.date=current.attrs.date;const raw='---\n'+jsyaml.dump(attrs,{schema:jsyaml.JSON_SCHEMA,lineWidth:-1})+'---\n\n'+p.body;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown;charset=utf-8'}));link.download=(p.title||'草稿').replace(/[\\/:*?"<>|]/g,'-')+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}catch(e){notice('属性无法解析，请修正后导出：'+e.message);}};
-$('logout').onclick=()=>guard(async()=>{if(current)await saveDraft();await request('/session',{method:'DELETE'});sessionStorage.removeItem(sessionKey);token=null;current=null;editor?.setMarkdown('');$('identity').textContent='';$('logout').hidden=true;generation++;clearTimeout(pollTimer);show('login');notice('已退出。草稿仍保存在此浏览器，管理员再次登录后可恢复。');});
+$('logout').onclick=()=>guard(async()=>{if(current)await saveDraft();await request('/session',{method:'DELETE'});setSession(null);hideAdmin();notice('已退出。草稿仍保存在此浏览器，管理员再次登录后可恢复。');});
 $('signin').onclick=async()=>{try{const verifier=crypto.randomUUID()+crypto.randomUUID();sessionStorage.setItem('blog-login-verifier',verifier);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.assign(api+'/auth/start?challenge='+challenge);}catch(e){notice(e.message);}};
 window.addEventListener('beforeunload',e=>{if(current&&$('saved').textContent.includes('正在保存')){e.preventDefault();e.returnValue='';}});
 async function boot(){
@@ -111,15 +114,17 @@ async function boot(){
   try{
     const params=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);
     if(params.has('error'))notice('GitHub 授权已取消，可以重新登录。');
-    if(params.has('code')){const result=await request('/auth/exchange',{method:'POST',body:JSON.stringify({code:params.get('code'),verifier:sessionStorage.getItem('blog-login-verifier')})});token=result.token;sessionStorage.setItem(sessionKey,token);sessionStorage.removeItem('blog-login-verifier');}
-    if(!token){show('login');return;}
+    if(params.has('code')){const result=await request('/auth/exchange',{method:'POST',body:JSON.stringify({code:params.get('code'),verifier:sessionStorage.getItem('blog-login-verifier')})});setSession(result.token);sessionStorage.removeItem('blog-login-verifier');}
+    if(!sessionToken()){show('login');return;}
     user=await request('/session');$('identity').textContent=user.login;$('logout').hidden=false;
-    await dbPromise;show('library');await refresh();
+    await dbPromise;
+    drafts=(await store('readonly',s=>s.getAll())).filter(d=>d.owner===user.login.toLowerCase());
     const query=new URLSearchParams(location.search);const path=query.get('edit');
     const active=drafts.find(d=>d.id===sessionStorage.getItem('blog-active-draft'));
     if(path){const saved=drafts.find(d=>d.path===path);await openPost(saved||await request('/post?path='+encodeURIComponent(path)));}
     else if(active)await openPost(active);
     else if(query.has('new'))await openPost({body:'',attrs:{layout:'post'}});
+    else {show('library');await refresh();}
   }catch(e){notice(e.message);if(!user)show('login');}
 }
 boot();

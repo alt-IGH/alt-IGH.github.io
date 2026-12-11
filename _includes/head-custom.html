@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}">
 <script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script>
-<script defer src="{{ '/assets/js/admin-entry.js' | relative_url }}" data-admin-url="{{ '/admin/' | relative_url }}" data-post-path="{{ page.path | escape }}"></script>
+<script id="blog-admin-entry" type="module" src="{{ '/assets/js/admin-entry.js' | relative_url }}" data-admin-url="{{ '/admin/' | relative_url }}" data-post-path="{{ page.path | escape }}"></script>
 {% endunless %}
 {% if page.collection == 'posts' %}
 <script defer src="{{ '/assets/js/article-analytics.js' | relative_url }}"></script>

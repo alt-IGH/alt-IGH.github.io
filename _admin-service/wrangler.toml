@@ -23,3 +23,11 @@ GITHUB_CLIENT_ID = "Ov23liEiSDMP5w02i0B3"
 [[kv_namespaces]]
 binding = "AUTH"
 id = "a55d306decdd4d8cb05f62ddfce7c14c"
+
+[[durable_objects.bindings]]
+name = "NOTES"
+class_name = "NoteLibrary"
+
+[[migrations]]
+tag = "quick-notes-v1"
+new_sqlite_classes = ["NoteLibrary"]
