@@ -1,5 +1,23 @@
 ---
-layout: default
+layout: editorial
 ---
-<p>{% include publication-time.html date=page.date %}</p>
-{{ content }}
+<article class="reading-width reading">
+  <header class="reading-header">
+    <a class="back-link" href="{{ '/' | relative_url }}"><span aria-hidden="true">←</span> 返回首页</a>
+    <h1>{{ page.title | default: '无标题' | escape }}</h1>
+    <p class="reading-date">{% include publication-time.html date=page.date %}</p>
+  </header>
+  <div class="markdown-body" data-article-content>
+    {{ content }}
+  </div>
+  {% if page.previous or page.next %}
+  <nav class="article-pagination" aria-label="相邻文章">
+    {% if page.previous %}
+    <a class="previous-post" href="{{ page.previous.url | relative_url }}"><span>← 上一篇</span><strong>{{ page.previous.title | default: '无标题' | escape }}</strong></a>
+    {% endif %}
+    {% if page.next %}
+    <a class="next-post" href="{{ page.next.url | relative_url }}"><span>下一篇 →</span><strong>{{ page.next.title | default: '无标题' | escape }}</strong></a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</article>

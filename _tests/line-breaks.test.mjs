@@ -11,7 +11,7 @@ try {
   const page=await browser.newPage();
   await page.route('https://editor.test/',route=>route.fulfill({body:'<html><div id="editor"></div><div id="preview" class="toastui-editor-md-preview"></div><div id="published" class="markdown-body"></div></html>',contentType:'text/html'}));
   await page.goto('https://editor.test/');
-  for(const path of ['assets/vendor/toastui-editor.min.css','assets/css/admin.css','assets/css/article-content.css'])await page.addStyleTag({path});
+  for(const path of ['assets/vendor/toastui-editor.min.css','assets/css/blog-writing.css','assets/css/article-content.css','assets/css/admin.css'])await page.addStyleTag({path});
   await page.addScriptTag({path:'assets/vendor/toastui-editor-all.min.js'});
   await page.addScriptTag({content:(await readFile('assets/js/editor-line-breaks.js','utf8')).replace('export function','function')});
   await page.evaluate(()=>{

@@ -1,0 +1,42 @@
+<section class="post-index" aria-labelledby="index-heading" data-search-url="{{ '/search-index.json' | relative_url }}">
+  <header class="index-header">
+    <h2 id="index-heading">{% if include.archive %}按时间查找{% else %}最新文章{% endif %}</h2>
+    <p class="index-count" id="home-post-count" role="status">共 {{ site.posts | size }} 篇文章</p>
+    {% unless include.archive %}<a class="index-archive-link" href="{{ '/archive/' | relative_url }}">查看归档 <span aria-hidden="true">↗</span></a>{% endunless %}
+  </header>
+  <div class="index-content">
+    <div class="index-tools" role="search" aria-label="查找文章" hidden>
+      <label class="search-field">
+        <span class="sr-only">搜索文章</span>
+        <input type="search" placeholder="搜索标题或正文" data-post-search>
+      </label>
+      {% if include.archive %}
+      <label>
+        <span class="sr-only">年份</span>
+        <select data-post-year><option value="">所有年份</option></select>
+      </label>
+      <label>
+        <span class="sr-only">月份</span>
+        <select data-post-month><option value="">所有月份</option></select>
+      </label>
+      {% endif %}
+    </div>
+    <p class="index-message" data-index-status role="status" hidden></p>
+    <ul class="post-list" id="home-posts">
+      {% for post in site.posts %}
+      {% assign excerpt = post.excerpt | strip_html | normalize_whitespace | strip | truncate: 120, '…' %}
+      <li class="post-row" data-post-path="{{ post.path | escape }}">
+        <div class="post-row-date">{% include publication-time.html date=post.date %}</div>
+        <div class="post-row-content">
+          <h3><a class="post-title" href="{{ post.url | relative_url }}">{{ post.title | default: '无标题' | escape }}</a></h3>
+          {% if excerpt != '' %}<p class="post-excerpt">{{ excerpt | escape_once }}</p>{% endif %}
+          <div class="post-actions"></div>
+        </div>
+        <a href="{{ post.url | relative_url }}" class="post-arrow" aria-hidden="true" tabindex="-1">↗</a>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="index-message" data-index-empty{% unless site.posts.size == 0 %} hidden{% endunless %}>暂无文章。</p>
+  </div>
+</section>
+<script type="module" src="{{ '/assets/js/post-index.js' | relative_url }}"></script>

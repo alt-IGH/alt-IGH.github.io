@@ -1,34 +1,42 @@
 import {adminRequest, api, sessionKey, sessionToken} from './admin-session.mjs';
 
 const script = document.getElementById('blog-admin-entry');
-const nav = document.createElement('nav');
-nav.className = 'blog-admin-entry';
-nav.setAttribute('aria-label','文章管理');
-const link = document.createElement('a');
-link.href = script.dataset.adminUrl;
-link.textContent = '管理';
-nav.append(link);
-document.body.append(nav);
-
+const adminUrl = script.dataset.adminUrl;
+const nav = document.querySelector('.blog-admin-entry');
 const host = document.getElementById('quick-note');
+const list = document.getElementById('home-posts');
 const desktop = matchMedia('(min-width: 800px) and (pointer: fine)');
 let liveToken, version = 0, composer;
 
-function clearAdmin() {
-  document.querySelectorAll('.blog-admin-action').forEach(action=>action.remove());
+function closeComposer() {
   composer?.dispose();
   composer = null;
+  if (host) host.hidden = true;
 }
 
-export function attachEditLinks(root, adminUrl) {
+function clearAdmin() {
+  document.querySelectorAll('.blog-admin-action').forEach(action => action.remove());
+  closeComposer();
+}
+
+function actionLink(label, href) {
+  const link = document.createElement('a');
+  link.className = 'blog-admin-action';
+  link.href = href;
+  link.textContent = label;
+  return link;
+}
+
+function attachEditLinks(root) {
   for (const row of root.querySelectorAll('li[data-post-path]')) {
-    if (row.querySelector('.blog-admin-action')) continue;
-    const edit = document.createElement('a');
-    edit.className = 'blog-admin-action blog-edit-post';
-    edit.textContent = '编辑';
-    edit.setAttribute('aria-label','编辑 '+row.firstElementChild.textContent);
-    edit.href = adminUrl+'?edit='+encodeURIComponent(row.dataset.postPath);
-    row.append(edit);
+    if (row.querySelector('.blog-admin-action') || !row.querySelector('.post-actions')) continue;
+    const title = row.querySelector('h3').textContent;
+    const path = encodeURIComponent(row.dataset.postPath);
+    const edit = actionLink('编辑', adminUrl + '?edit=' + path);
+    const remove = actionLink('删除', adminUrl + '?delete=' + path);
+    edit.setAttribute('aria-label', '编辑 ' + title);
+    remove.setAttribute('aria-label', '删除 ' + title);
+    row.querySelector('.post-actions').append(edit, remove);
   }
 }
 
@@ -44,32 +52,44 @@ async function detectAdmin() {
     const user = await adminRequest('/session');
     if (turn !== version || token !== sessionToken()) return;
     if (!nav.querySelector('.blog-admin-action')) {
-      const action = document.createElement('a');
+      const identity = document.createElement('span');
+      identity.className = 'blog-admin-action admin-identity';
+      identity.textContent = user.login;
+      identity.setAttribute('aria-label', '管理员 ' + user.login);
       const path = script.dataset.postPath;
       const editing = path?.startsWith('_posts/');
-      action.className = 'blog-admin-action';
-      action.href = script.dataset.adminUrl+(editing ? '?edit='+encodeURIComponent(path) : '?new=1');
-      action.textContent = editing ? '编辑本文' : '新建文章';
-      nav.prepend(action);
+      const action = editing
+        ? actionLink('编辑本文', adminUrl + '?edit=' + encodeURIComponent(path))
+        : actionLink('新建文章', adminUrl + '?new=1');
+      nav.prepend(identity, action);
     }
+    if (list) attachEditLinks(list);
     if (host && desktop.matches && !composer) {
       const {openQuickNote} = await import('./quick-note.js');
-      if (turn !== version || token !== sessionToken()) return;
-      attachEditLinks(document.getElementById('home-posts'),script.dataset.adminUrl);
-      composer = openQuickNote(host,user.login,script.dataset.adminUrl,attachEditLinks);
+      if (turn !== version || token !== sessionToken() || !desktop.matches) return;
+      composer = openQuickNote(host, user.login, attachEditLinks);
     }
   } catch (error) {
-    if (error.status === 401 && turn === version) clearAdmin();
+    if (turn !== version) return;
+    if (error.status === 401) clearAdmin();
+    else if (host && desktop.matches && nav.querySelector('.admin-identity') && !composer) {
+      host.textContent = '随手记暂时无法加载，请刷新后重试。';
+      host.hidden = false;
+    }
   }
 }
 
-desktop.addEventListener('change',()=>{
-  if (!desktop.matches) clearAdmin();
+desktop.addEventListener('change', () => {
+  if (!desktop.matches) closeComposer();
   detectAdmin();
 });
-window.addEventListener('storage',event=>{if (event.key === sessionKey || event.key === null) detectAdmin();});
-window.addEventListener('blog-admin-session-change',detectAdmin);
-window.addEventListener('online',detectAdmin);
-window.addEventListener('pageshow',detectAdmin);
-document.addEventListener('visibilitychange',()=>{if (!document.hidden) detectAdmin();});
+window.addEventListener('storage', event => {
+  if (event.key === sessionKey || event.key === null) detectAdmin();
+});
+window.addEventListener('blog-admin-session-change', detectAdmin);
+window.addEventListener('online', detectAdmin);
+window.addEventListener('pageshow', detectAdmin);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) detectAdmin();
+});
 detectAdmin();

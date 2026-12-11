@@ -9,7 +9,9 @@ function loadEditor() {
       const style = document.createElement('link');
       style.rel = 'stylesheet';
       style.href = new URL(path,import.meta.url);
-      document.head.append(style);
+      const sharedStyles = document.querySelector('link[href$="/article-content.css"]');
+      if (sharedStyles && path.includes('/vendor/')) sharedStyles.before(style);
+      else document.head.append(style);
     }
     const script = path=>new Promise((resolve,reject)=>{
       const element = document.createElement('script');
@@ -49,27 +51,44 @@ const noteURL = id=>'/note?id='+encodeURIComponent(id);
 const write = (path, data)=>adminRequest(path,{method:'POST',body:JSON.stringify(data)});
 const label = note=>note.title.trim() || '无标题';
 
-export function openQuickNote(host, login, adminUrl, attachEditLinks) {
+export function openQuickNote(host, login, attachEditLinks) {
   const owner = login.toLowerCase();
   const activeKey = 'blog-quick-active:'+owner;
   const pendingKey = 'blog-quick-published:'+owner;
   const notes = new Map(), local = new Map();
   let current, editor, db, disposed = false, busy = false, suppress = false, saving, saveTimer, deploymentTimer, images = 0, localError = false;
   host.innerHTML = `
-    <section class="quick-note-panel" aria-label="随手记">
-      <div class="quick-note-bar"><h2>随手记</h2><button type="button" data-new>新建随手记</button></div>
-      <label for="quick-note-title">标题（选填）</label>
-      <input id="quick-note-title" type="text" maxlength="200">
-      <div data-editor></div>
-      <div class="quick-note-meta"><span data-words>0 字 / 词</span><span data-status role="status">正在加载…</span></div>
-      <div class="quick-note-bar quick-note-actions">
-        <button type="button" data-save>保存草稿</button>
-        <button type="button" data-private>私密保存</button>
-        <button type="button" data-publish>公开发布</button>
+    <section class="quick-note-panel" aria-labelledby="quick-note-heading">
+      <header class="quick-note-heading">
+        <h2 id="quick-note-heading">随手记</h2>
+        <button type="button" data-new>新建随手记</button>
+      </header>
+      <div>
+        <label for="quick-note-title">标题（选填）</label>
+        <input id="quick-note-title" type="text" maxlength="200">
+        <div data-editor></div>
+        <div class="quick-note-meta"><span data-words>0 字 / 词</span><span data-status role="status">正在加载…</span></div>
+        <div class="quick-note-controls">
+          <details><summary>草稿与私密文章 <span data-count></span></summary><ul data-library></ul></details>
+          <div class="quick-note-actions">
+            <button type="button" data-save>保存草稿</button>
+            <button type="button" data-private>私密保存</button>
+            <button type="button" data-publish>公开发布</button>
+          </div>
+        </div>
+        <p data-notice role="status"></p>
       </div>
-      <details><summary>草稿与私密文章 <span data-count></span></summary><ul data-library></ul></details>
-      <p data-notice role="status"></p>
-    </section>`;
+    </section>
+    <dialog data-confirm aria-labelledby="quick-delete-title" aria-describedby="quick-delete-message">
+      <form method="dialog">
+        <h2 id="quick-delete-title">删除随手记？</h2>
+        <p id="quick-delete-message"></p>
+        <div class="dialog-actions">
+          <button value="cancel" autofocus>取消</button>
+          <button value="confirm" class="danger">确认删除</button>
+        </div>
+      </form>
+    </dialog>`;
   host.hidden = false;
   const get = name=>host.querySelector('[data-'+name+']');
   const title = host.querySelector('input');
@@ -102,7 +121,13 @@ export function openQuickNote(host, login, adminUrl, attachEditLinks) {
       remove.textContent = '删除';
       remove.setAttribute('aria-label','删除 '+label(note));
       remove.onclick = ()=>{
-        if (confirm('删除「'+label(note)+'」？')) run(()=>deleteNote(note));
+        const dialog = get('confirm');
+        dialog.querySelector('p').textContent = '将删除「'+label(note)+'」。';
+        dialog.returnValue = 'cancel';
+        dialog.onclose = ()=>{
+          if (dialog.returnValue === 'confirm') run(()=>deleteNote(note));
+        };
+        dialog.showModal();
       };
       row.append(open,kind,remove);
       return row;
@@ -243,17 +268,17 @@ export function openQuickNote(host, login, adminUrl, attachEditLinks) {
     const list = document.getElementById('home-posts');
     if ([...list.children].some(row=>row.dataset.postPath===published.path)) return true;
     const row = document.createElement('li');
+    row.className = 'post-row';
     row.dataset.postPath = published.path;
-    const text = document.createElement('span');
-    text.textContent = published.title || '无标题';
-    const time = document.createElement('time');
+    row.innerHTML = '<div class="post-row-date"><time></time></div><div class="post-row-content"><h3></h3><p class="post-excerpt">等待公开页面更新…</p><div class="post-actions"></div></div>';
+    row.querySelector('h3').textContent = published.title || '无标题';
+    const time = row.querySelector('time');
     time.dateTime = published.publishedAt.replace(' ','T')+':00+08:00';
     time.textContent = published.publishedAt;
-    row.append(text,' (',time,')');
     const next = [...list.children].find(item=> Date.parse(item.querySelector('time')?.dateTime) <= Date.parse(time.dateTime));
     list.insertBefore(row,next || null);
     document.getElementById('home-post-count').textContent = '共 '+list.children.length+' 篇文章';
-    attachEditLinks(list,adminUrl);
+    attachEditLinks(list);
     return false;
   }
 
@@ -278,7 +303,7 @@ export function openQuickNote(host, login, adminUrl, attachEditLinks) {
       const pending = pendingPosts().filter(post=>![...list.children].some(row=>row.dataset.postPath===post.path));
       document.getElementById('home-posts').replaceChildren(...list.children);
       document.getElementById('home-post-count').textContent = count.textContent;
-      attachEditLinks(document.getElementById('home-posts'),adminUrl);
+      attachEditLinks(document.getElementById('home-posts'));
       for (const post of pending) updateList(post);
       sessionStorage.setItem(pendingKey,JSON.stringify(pending));
       if (!pending.length) {
@@ -381,7 +406,9 @@ export function openQuickNote(host, login, adminUrl, attachEditLinks) {
       get('save').onclick = ()=>run(()=>saveAs('draft'));
       get('private').onclick = ()=>run(()=>saveAs('private'));
       get('publish').onclick = ()=>run(publish);
-      summary.addEventListener('toggle',()=>{if (summary.open) refreshLibrary().catch(error=>{notice.textContent=error.message;});});
+      summary.addEventListener('toggle',()=>{
+        if (summary.open) refreshLibrary().catch(error=>{notice.textContent=error.message;});
+      });
       window.addEventListener('online',resume);
       document.addEventListener('visibilitychange',visibility);
       for (const post of pendingPosts()) updateList(post);

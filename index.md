@@ -1,23 +1,20 @@
 ---
-layout: default
-title: hi
+layout: editorial
+title: 首页
 ---
 
-# 📝 
+<header class="masthead">
+  <h1>{{ site.description | escape }}</h1>
+  <dl class="masthead-meta">
+    <div><dt>作者</dt><dd>{{ site.author | escape }}</dd></div>
+    <div><dt>文章总数</dt><dd>{{ site.posts | size }} 篇</dd></div>
+    {% assign latest = site.posts | first %}
+    {% if latest %}
+    <div><dt>最近发表</dt><dd><time datetime="{{ latest.date | date_to_xmlschema }}">{{ latest.date | date: '%Y-%m-%d' }}</time></dd></div>
+    {% endif %}
+  </dl>
+</header>
 
 <div id="quick-note" hidden></div>
 
-<ul id="home-posts">
-  {% for post in site.posts %}
-    <li data-post-path="{{ post.path | escape }}">
-      <a href="{{ post.url | relative_url }}">{{ post.title | default: '无标题' | escape }}</a>
-      <span style="color: #666; font-size: 0.9rem;">
-        ({% include publication-time.html date=post.date %})
-      </span>
-    </li>
-  {% endfor %}
-</ul>
-
-<p id="home-post-count" style="margin-top: 2rem; color: #888; font-size: 0.9rem;">
-  共 {{ site.posts | size }} 篇文章
-</p>
+{% include post-index.html %}

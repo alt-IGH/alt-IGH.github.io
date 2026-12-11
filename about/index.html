@@ -1,0 +1,18 @@
+---
+layout: editorial
+title: 关于
+permalink: /about/
+---
+
+<header class="masthead masthead-small">
+  <h1>{{ page.title | escape }}</h1>
+  <dl class="masthead-meta">
+    <div><dt>作者</dt><dd>{{ site.author | escape }}</dd></div>
+  </dl>
+</header>
+<div class="reading-width about-copy">
+  <div class="markdown-body">
+    <p>这里是 {{ site.author | escape }} 的个人博客，收录平时写下的随笔。</p>
+    <p><a href="{{ '/archive/' | relative_url }}">浏览文章归档 <span aria-hidden="true">↗</span></a></p>
+  </div>
+</div>

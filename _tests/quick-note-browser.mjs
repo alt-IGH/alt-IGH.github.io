@@ -22,10 +22,10 @@ async function wire(context) {
       await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     } else if (url.pathname === '/') {
       const rows = [...fake.files].filter(([path])=>path.startsWith('_posts/')).map(([path,raw])=>parsePost(raw,path,''))
-        .sort((a,b)=>b.publishedTimestamp-a.publishedTimestamp).map(post=>`<li data-post-path="${post.path}"><a href="/article">${post.title || '无标题'}</a> <time datetime="${new Date(post.publishedTimestamp).toISOString()}">${post.publishedAt}</time></li>`);
+        .sort((a,b)=>b.publishedTimestamp-a.publishedTimestamp).map(post=>`<li data-post-path="${post.path}"><h3><a href="/article">${post.title || '无标题'}</a></h3><time datetime="${new Date(post.publishedTimestamp).toISOString()}">${post.publishedAt}</time><div class="post-actions"></div></li>`);
       await route.fulfill({contentType:'text/html; charset=utf-8',body:`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
         <script>window.BLOG_ADMIN={api:location.origin+'/api'}</script><script id="blog-admin-entry" type="module" src="/assets/js/admin-entry.js" data-admin-url="/admin/"></script>
-        </head><body><main class="markdown-body"><div id="quick-note" hidden></div><ul id="home-posts">${rows.join('')}</ul><p id="home-post-count">共 ${rows.length} 篇文章</p></main></body></html>`});
+        </head><body><nav class="blog-admin-entry"><a href="/admin/">管理</a></nav><main><div id="quick-note" hidden></div><ul id="home-posts">${rows.join('')}</ul><p id="home-post-count">共 ${rows.length} 篇文章</p></main></body></html>`});
     } else if (url.pathname.startsWith('/assets/')) {
       const body = await readFile(new URL('..'+url.pathname,import.meta.url));
       await route.fulfill({contentType:url.pathname.endsWith('.css')?'text/css':'text/javascript',body});
@@ -88,8 +88,8 @@ try {
   await privateRow.getByRole('button',{name:'无标题',exact:true}).click();
   await waitText(status(otherPage),'已私密保存');
   assert.match(await field(otherPage).innerText(),/私密正文/);
-  otherPage.once('dialog',dialog=>dialog.accept());
   await privateRow.getByRole('button',{name:'删除 无标题'}).click();
+  await otherPage.getByRole('dialog').getByRole('button',{name:'确认删除'}).click();
   await privateRow.waitFor({state:'detached'});
   await otherPage.getByRole('button',{name:'新建随手记'}).click();
   await field(otherPage).fill('公开正文');

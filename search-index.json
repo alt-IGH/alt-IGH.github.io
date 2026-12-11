@@ -1,0 +1,10 @@
+---
+layout: null
+permalink: /search-index.json
+sitemap: false
+---
+{
+  {% for post in site.posts %}
+  {{ post.path | jsonify }}: {{ post.content | strip_html | normalize_whitespace | jsonify }}{% unless forloop.last %},{% endunless %}
+  {% endfor %}
+}

@@ -5,15 +5,15 @@
   if (window.__articleAnalyticsStarted) return;
   window.__articleAnalyticsStarted = true;
 
-  // Primer has no article wrapper. Measure its content without changing the DOM,
-  // excluding the existing site heading and "Improve this page" footer.
+  // Track the reading body independently from nearby navigation and metadata.
   var container = document.querySelector('.markdown-body');
   if (!container) return;
+  var content = container.dataset && 'articleContent' in container.dataset;
   var nodes = Array.from(container.childNodes);
   var heading = container.firstElementChild;
-  var start = heading && heading.matches('h1') && heading.querySelector('a')
+  var start = !content && heading && heading.matches('h1') && heading.querySelector('a')
     ? nodes.indexOf(heading) + 1 : 0;
-  var footer = Array.from(container.children).find(function (element) {
+  var footer = !content && Array.from(container.children).find(function (element) {
     return element.classList.contains('footer');
   });
   var end = footer ? nodes.indexOf(footer) : nodes.length;

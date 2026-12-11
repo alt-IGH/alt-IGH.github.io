@@ -6,7 +6,10 @@ import {imageData, wordCount} from './writing-tools.mjs';
 const $ = id => document.getElementById(id);
 let user, editor, current, list=[], drafts=[], tab='published', suppress=false, bodyChanged=false, hasEdits=false, pendingSave=Promise.resolve(), busy=false, generation=0, pollTimer;
 const notice=(message)=>{$('notice').textContent=message;};
-const show=id=>{for(const name of ['login','library','writing']) $(name).hidden=name!==id;};
+const show=id=>{
+  $('admin-loading').hidden=true;
+  for(const name of ['login','library','writing']) $(name).hidden=name!==id;
+};
 async function request(path, options={}) {
   try {return await adminRequest(path,options);}
   catch(error) {if(error.status===401 && !sessionToken()) hideAdmin(); throw error;}
@@ -47,7 +50,7 @@ async function openPost(post){
   const attrs={...current.attrs};delete attrs.title;delete attrs.date;
   $('attrs').value=current.attrsText ?? jsyaml.dump(attrs,{schema:jsyaml.JSON_SCHEMA,lineWidth:-1});
   editor.setMarkdown(current.body,false); suppress=false;
-  $('document-label').textContent=current.path?'编辑已发布文章 · '+current.path:'新的篇章 · 本地草稿';
+  $('document-label').textContent=current.path?'编辑已发布文章':'本地草稿';
   $('publish').textContent=current.path?'提交更新':'发布文章'; $('saved').textContent=post.updated?'已恢复本地草稿':'尚未修改'; $('deployment').textContent=''; show('writing');words();resizeTitle();window.scrollTo(0,0);
 }
 async function refresh(){
@@ -101,10 +104,15 @@ function resizeTitle(){$('title').style.height='auto';$('title').style.height=$(
 $('title').oninput=()=>{resizeTitle();changed();};$('attrs').oninput=()=>changed();
 $('new').onclick=()=>guard(()=>openPost({body:'',attrs:{layout:'post'}}));
 $('save').onclick=()=>guard(()=>saveDraft(true));$('publish').onclick=()=>guard(publish);
-$('back').onclick=()=>guard(async()=>{await saveDraft();current=null;sessionStorage.removeItem('blog-active-draft');generation++;clearTimeout(pollTimer);document.body.classList.remove('focus');show('library');await refresh();});
+$('back').onclick=()=>guard(async()=>{await saveDraft();current=null;sessionStorage.removeItem('blog-active-draft');generation++;clearTimeout(pollTimer);setFocusMode(false);show('library');await refresh();});
 $('published').onclick=()=>{tab='published';render();};$('drafts').onclick=()=>{tab='drafts';render();};$('search').oninput=render;
-$('fullscreen').onclick=()=>{document.body.classList.toggle('focus');$('fullscreen').textContent=document.body.classList.contains('focus')?'退出全屏':'全屏写作';};
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&current){e.preventDefault();saveDraft(true).catch(()=>{});}if(e.key==='Escape')document.body.classList.remove('focus');});
+function setFocusMode(enabled){
+  document.body.classList.toggle('focus',enabled);
+  $('fullscreen').setAttribute('aria-pressed',String(enabled));
+  $('fullscreen').textContent=enabled?'退出全屏':'全屏写作';
+}
+$('fullscreen').onclick=()=>setFocusMode(!document.body.classList.contains('focus'));
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&current){e.preventDefault();saveDraft(true).catch(()=>{});}if(e.key==='Escape')setFocusMode(false);});
 $('export').onclick=()=>{try{const p=values(),attrs={...parseAttrs(),title:p.title};delete attrs.date;if(p.path&&Object.hasOwn(current.attrs,'date'))attrs.date=current.attrs.date;const raw='---\n'+jsyaml.dump(attrs,{schema:jsyaml.JSON_SCHEMA,lineWidth:-1})+'---\n\n'+p.body;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown;charset=utf-8'}));link.download=(p.title||'草稿').replace(/[\\/:*?"<>|]/g,'-')+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}catch(e){notice('属性无法解析，请修正后导出：'+e.message);}};
 $('logout').onclick=()=>guard(async()=>{if(current)await saveDraft();await request('/session',{method:'DELETE'});setSession(null);hideAdmin();notice('已退出。草稿仍保存在此浏览器，管理员再次登录后可恢复。');});
 $('signin').onclick=async()=>{try{const verifier=crypto.randomUUID()+crypto.randomUUID();sessionStorage.setItem('blog-login-verifier',verifier);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');location.assign(api+'/auth/start?challenge='+challenge);}catch(e){notice(e.message);}};
@@ -120,11 +128,24 @@ async function boot(){
     await dbPromise;
     drafts=(await store('readonly',s=>s.getAll())).filter(d=>d.owner===user.login.toLowerCase());
     const query=new URLSearchParams(location.search);const path=query.get('edit');
+    const deletion=query.get('delete');
     const active=drafts.find(d=>d.id===sessionStorage.getItem('blog-active-draft'));
-    if(path){const saved=drafts.find(d=>d.path===path);await openPost(saved||await request('/post?path='+encodeURIComponent(path)));}
-    else if(active)await openPost(active);
+    if(deletion){
+      query.delete('delete');
+      const remaining=query.toString();
+      history.replaceState(null,'',location.pathname+(remaining?'?'+remaining:''));
+      show('library');
+      await refresh();
+      await guard(async()=>{
+        const post=list.find(item=>item.path===deletion && !item.loading);
+        if(!post)throw new Error('无法读取待删除的文章，请刷新管理页后重试。');
+        await remove(post,'published');
+      });
+    }
+    else if(path){const saved=drafts.find(d=>d.path===path);await openPost(saved||await request('/post?path='+encodeURIComponent(path)));}
     else if(query.has('new'))await openPost({body:'',attrs:{layout:'post'}});
+    else if(active)await openPost(active);
     else {show('library');await refresh();}
-  }catch(e){notice(e.message);if(!user)show('login');}
+  }catch(e){notice(e.message);show(user?'library':'login');}
 }
 boot();

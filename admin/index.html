@@ -4,16 +4,97 @@ permalink: /admin/
 admin: true
 ---
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>写作 · {{ site.title | escape }}</title>
-<link rel="stylesheet" href="{{ '/assets/vendor/toastui-editor.min.css' | relative_url }}"><link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}"><link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}">
-<script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script><script defer src="{{ '/assets/vendor/toastui-editor-all.min.js' | relative_url }}"></script><script defer src="{{ '/assets/vendor/purify.min.js' | relative_url }}"></script><script defer src="{{ '/assets/vendor/toastui-editor-zh-cn.min.js' | relative_url }}"></script><script type="module" src="{{ '/assets/js/admin.js' | relative_url }}"></script></head>
-<body><header class="topbar"><a href="{{ '/' | relative_url }}" class="brand">{{ site.title | escape }} <span>/ 写作</span></a><nav><span id="identity"></span><button id="logout" hidden>退出登录</button></nav></header>
-<main>
-<section id="login" class="login" hidden><p class="eyebrow">安静地写，认真地表达</p><h1>你的下一篇，<br>从这里开始。</h1><p>登录后管理文章，或接着写尚未完成的草稿。</p><button id="signin" class="primary">使用 GitHub 管理员登录</button><p id="configuration" class="muted"></p></section>
-<section id="library" hidden><div class="section-head"><div><p class="eyebrow">文字的归处</p><h1>文章</h1></div><button id="new" class="primary">新建文章</button></div><div class="library-tools"><div role="group" aria-label="文章筛选"><button id="published" aria-pressed="true">已发布 <span id="post-count"></span></button><button id="drafts" aria-pressed="false">本地草稿 <span id="draft-count"></span></button></div><input id="search" type="search" aria-label="搜索文章" placeholder="搜索标题或正文"></div><p class="muted" id="library-note">草稿仅保存在此浏览器，不上传 GitHub。</p><div id="list"></div></section>
-<section id="writing" hidden><div class="writing-actions"><button id="back">所有文章</button><div><button id="save">保存草稿</button><button id="export">导出备份</button><button id="fullscreen">全屏写作</button><button id="publish" class="primary">发布文章</button></div></div>
-<div id="write-fields"><div class="paper"><p id="document-label" class="eyebrow">新的篇章 · 本地草稿</p><label class="sr-only" for="title">文章标题</label><textarea id="title" rows="1" placeholder="无标题" maxlength="200"></textarea><div class="metadata"><label>发布时间（北京时间） <input type="text" id="date" readonly></label><details><summary>文章属性</summary><label for="attrs">其他 Front Matter 属性（YAML）</label><textarea id="attrs" rows="7" spellcheck="false"></textarea><p>原文的分类、标签、布局及其他属性会保留。新文章发布时自动记录当前时间；已发布文章保留原发布时间和文件路径。</p></details></div><div id="editor"></div></div></div>
-<footer class="writing-footer"><span id="word-count">0 字</span><span id="saved" role="status">尚未修改</span><span>图片可粘贴或拖入 · Ctrl / ⌘ + S 保存草稿</span></footer></section><div id="deployment" role="status"></div>
-<p id="notice" role="status" aria-live="polite"></p></main>
-<dialog id="confirm"><form method="dialog"><h2 id="confirm-title">确认删除</h2><p id="confirm-message"></p><div><button value="cancel">取消</button><button value="confirm" class="danger">确认删除</button></div></form></dialog>
-</body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>文章管理 · {{ site.title | escape }}</title>
+  <link rel="stylesheet" href="{{ '/assets/vendor/toastui-editor.min.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script>
+  <script defer src="{{ '/assets/vendor/toastui-editor-all.min.js' | relative_url }}"></script>
+  <script defer src="{{ '/assets/vendor/purify.min.js' | relative_url }}"></script>
+  <script defer src="{{ '/assets/vendor/toastui-editor-zh-cn.min.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/assets/js/admin.js' | relative_url }}"></script>
+</head>
+<body class="admin-page">
+  {% include site-header.html %}
+  <main id="main-content" class="shell admin-main" tabindex="-1">
+    <p id="admin-loading" class="admin-status" role="status">正在加载管理页…</p>
+    <noscript><p>请启用 JavaScript 以使用文章管理。</p></noscript>
+    <section id="login" hidden>
+      <header class="masthead masthead-small"><h1>管理员登录</h1></header>
+      <div class="login-body">
+        <p>登录后可写作、管理已发布文章和恢复本地草稿。</p>
+        <button id="signin" class="primary" type="button">使用 GitHub 管理员登录</button>
+        <p id="configuration" class="muted" role="status"></p>
+      </div>
+    </section>
+    <section id="library" hidden>
+      <header class="masthead masthead-small library-head">
+        <h1>文章管理</h1>
+        <button id="new" class="primary" type="button">新建文章</button>
+      </header>
+      <div class="library-tools">
+        <div class="library-tabs" role="group" aria-label="文章筛选">
+          <button id="published" type="button" aria-pressed="true">已发布 <span id="post-count"></span></button>
+          <button id="drafts" type="button" aria-pressed="false">本地草稿 <span id="draft-count"></span></button>
+        </div>
+        <label class="search-field">
+          <span class="sr-only">搜索文章</span>
+          <input id="search" type="search" placeholder="搜索标题或正文">
+        </label>
+      </div>
+      <p class="muted" id="library-note"></p>
+      <div id="list"></div>
+    </section>
+    <section id="writing" aria-label="文章编辑" hidden>
+      <div class="writing-actions">
+        <button id="back" type="button">← 所有文章</button>
+        <div>
+          <button id="save" type="button">保存草稿</button>
+          <button id="export" type="button">导出备份</button>
+          <button id="fullscreen" type="button" aria-pressed="false">全屏写作</button>
+          <button id="publish" class="primary" type="button">发布文章</button>
+        </div>
+      </div>
+      <div id="write-fields" class="paper">
+        <p id="document-label" class="muted">本地草稿</p>
+        <label class="sr-only" for="title">文章标题</label>
+        <textarea id="title" rows="1" placeholder="无标题" maxlength="200"></textarea>
+        <div class="metadata">
+          <label>发布时间（北京时间） <input type="text" id="date" readonly></label>
+          <details>
+            <summary>文章属性</summary>
+            <label for="attrs">其他 Front Matter 属性（YAML）</label>
+            <textarea id="attrs" rows="7" spellcheck="false"></textarea>
+            <p>原文的分类、标签、布局及其他属性会保留。新文章发布时自动记录当前时间；已发布文章保留原发布时间和文件路径。</p>
+          </details>
+        </div>
+        <div id="editor"></div>
+      </div>
+      <footer class="writing-footer">
+        <span id="word-count">0 字</span>
+        <span id="saved" role="status">尚未修改</span>
+        <span>图片可粘贴或拖入 · Ctrl / ⌘ + S 保存草稿</span>
+      </footer>
+    </section>
+    <div id="deployment" class="admin-status" role="status"></div>
+    <p id="notice" class="admin-status" role="status"></p>
+  </main>
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="dialog">
+      <h2 id="confirm-title">确认删除</h2>
+      <p id="confirm-message"></p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>取消</button>
+        <button value="confirm" class="danger">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
