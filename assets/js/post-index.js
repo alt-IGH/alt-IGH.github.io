@@ -68,7 +68,7 @@ function render(posts = entries()) {
     row.hidden = !inPeriod || !!query && ![title, excerpt, body].some(value => normalize(value).includes(query));
     if (!row.hidden) {
       visible++;
-      showMatch(row, body, query);
+      if (year) showMatch(row, body, query);
     }
   }
   const filtered = query || year?.value || month?.value;
@@ -92,7 +92,7 @@ async function searchPosts() {
       bodies = await response.json();
       status.textContent = '';
     } catch {
-      status.textContent = '正文索引暂时无法读取，已按标题和摘要搜索。';
+      status.textContent = '正文索引暂时无法读取，已按标题搜索。';
     } finally {
       loading = false;
     }
@@ -140,7 +140,7 @@ random?.addEventListener('click', () => {
 });
 document.addEventListener('keydown', event => {
   if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey ||
-      event.target.closest('input, textarea, select, [contenteditable]')) return;
+      event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
   event.preventDefault();
   search.focus();
 });

@@ -1,4 +1,5 @@
 import {fail} from './content.mjs';
+import {homeLinks} from './home-links.mjs';
 
 export const noteIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const maxBytes = 7 * 1024 * 1024;
@@ -29,6 +30,9 @@ export class NoteLibrary {
 
   async route(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/home-links' || url.pathname === '/admin/home-links') {
+      return homeLinks(this.storage, request, url.pathname === '/admin/home-links');
+    }
     if (url.pathname === '/notes' && request.method === 'GET') {
       return {notes:this.sql.exec('SELECT * FROM notes ORDER BY updated DESC').toArray()};
     }

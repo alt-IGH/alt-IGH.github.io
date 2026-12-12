@@ -3,9 +3,12 @@ import {editorLineBreaks} from './editor-line-breaks.js';
 import {publicationTime, comparePublication} from './publication-time.mjs';
 import {api, adminRequest, sessionKey, sessionToken, setSession} from './admin-session.mjs';
 import {imageData, wordCount} from './writing-tools.mjs';
+import {openLinkManager} from './link-manager.js';
 const $ = id => document.getElementById(id);
 let user, editor, current, list=[], drafts=[], tab='published', suppress=false, bodyChanged=false, hasEdits=false, pendingSave=Promise.resolve(), busy=false, generation=0, pollTimer;
 const notice=(message)=>{$('notice').textContent=message;};
+$('manage-links').onclick = () => openLinkManager({onSave:()=>notice('首页链接已保存。')});
+window.addEventListener('blog-admin-session-change',()=>{if(user && !sessionToken()) hideAdmin();});
 const show=id=>{
   $('admin-loading').hidden=true;
   const messages = $('messages');

@@ -28,15 +28,19 @@
   <p class="index-message" data-index-status role="status" hidden></p>
   <ul class="post-list" id="home-posts">
     {% for post in site.posts %}
-    {% assign excerpt = post.excerpt | strip_html | normalize_whitespace | strip | truncate: 140, '…' %}
     <li class="post-row" data-post-path="{{ post.path | escape }}">
-      <div class="post-row-date">{% include publication-time.html date=post.date %}</div>
+      {% if include.archive %}<div class="post-row-date">{% include publication-time.html date=post.date %}</div>{% endif %}
       <div class="post-row-content">
         <h3><a class="post-title" href="{{ post.url | relative_url }}">{{ post.title | default: '无标题' | escape }}</a></h3>
+        {% if include.archive %}
+        {% assign excerpt = post.excerpt | strip_html | normalize_whitespace | strip | truncate: 140, '…' %}
         {% if excerpt != '' %}<p class="post-excerpt">{{ excerpt | escape_once }}</p>{% endif %}
+        {% else %}
+        <div class="post-row-date">{% include publication-time.html date=post.date %}</div>
+        {% endif %}
         <div class="post-actions"></div>
       </div>
-      <svg class="icon post-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      {% if include.archive %}<svg class="icon post-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>{% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -45,4 +49,4 @@
   <a class="index-archive-link" href="{{ '/archive/' | relative_url }}">按年月浏览归档 →</a>
   {% endunless %}
 </section>
-<script type="module" src="{{ '/assets/js/post-index.js' | relative_url }}?v=journal"></script>
+<script type="module" src="{{ '/assets/js/post-index.js' | relative_url }}?v=space"></script>

@@ -67,12 +67,15 @@ async function route(req, env, url, fetcher) {
     await put('session:'+await hash(token),{login:data.login,id:data.id,expires},SESSION_SECONDS);
     return json({token,login:data.login,expires});
   }
+  if (url.pathname === '/home-links' && req.method === 'GET') {
+    return env.NOTES.get(env.NOTES.idFromName(String(env.ADMIN_ID))).fetch(req);
+  }
   const token=req.headers.get('Authorization')?.replace(/^Bearer /,'');
   const session=token && await kvGet('session:'+await hash(token));
   if (!session || session.expires <= Date.now() || String(session.id)!==String(env.ADMIN_ID) || session.login.toLowerCase()!==env.ADMIN_LOGIN.toLowerCase()) fail('请先以管理员身份登录',401);
   if (url.pathname === '/session' && req.method === 'GET') return json({login:session.login,expires:session.expires});
   if (url.pathname === '/session' && req.method === 'DELETE') {await env.AUTH.delete('session:'+await hash(token)); return json({ok:true});}
-  if (url.pathname === '/notes' || url.pathname === '/note') {
+  if (url.pathname === '/notes' || url.pathname === '/note' || url.pathname === '/admin/home-links') {
     return env.NOTES.get(env.NOTES.idFromName(String(session.id))).fetch(req);
   }
   const base=`/repos/${env.REPO_OWNER}/${env.REPO_NAME}`, branch=env.REPO_BRANCH || 'main';

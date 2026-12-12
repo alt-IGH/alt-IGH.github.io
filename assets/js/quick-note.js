@@ -270,7 +270,7 @@ export function openQuickNote(host, login, attachEditLinks) {
     const row = document.createElement('li');
     row.className = 'post-row';
     row.dataset.postPath = published.path;
-    row.innerHTML = '<div class="post-row-date"><time></time></div><div class="post-row-content"><h3></h3><p class="post-excerpt">等待公开页面更新…</p><div class="post-actions"></div></div>';
+    row.innerHTML = '<div class="post-row-content"><h3></h3><div class="post-row-date"><time></time></div><div class="post-actions"></div></div>';
     row.querySelector('h3').textContent = published.title || '无标题';
     const time = row.querySelector('time');
     time.dateTime = published.publishedAt.replace(' ','T')+':00+08:00';
@@ -372,7 +372,7 @@ export function openQuickNote(host, login, attachEditLinks) {
       if (disposed) return;
       for (const note of cached) if (note.owner===owner) local.set(note.id,note);
       editor = new toastui.Editor({
-        el:get('editor'),height:'auto',minHeight:'145px',initialEditType:'wysiwyg',
+        el:get('editor'),height:'auto',minHeight:'110px',initialEditType:'wysiwyg',
         previewStyle:'tab',plugins:[editorLineBreaks],language:'zh-CN',usageStatistics:false,
         autofocus:false,placeholder:'写下此刻的想法…',
         customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),
@@ -419,8 +419,13 @@ export function openQuickNote(host, login, attachEditLinks) {
   }
 
   host.firstElementChild.inert = true;
-  initialize().finally(()=>{if (!disposed) host.firstElementChild.inert=false;});
+  initialize().finally(()=>{
+    if (disposed) return;
+    host.firstElementChild.inert=false;
+    if (!host.hidden && document.activeElement.matches('.note-toggle')) editor?.focus();
+  });
   return {
+    focus() { editor?.focus(); },
     dispose() {
       disposed = true;
       clearTimeout(saveTimer);

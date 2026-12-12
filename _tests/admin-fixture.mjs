@@ -3,9 +3,9 @@ import {createHash} from 'node:crypto';
 import {createHandler} from '../_admin-service/worker.mjs';
 import {NoteLibrary} from '../_admin-service/notes.mjs';
 export const digest=value=>createHash('sha256').update(value).digest('base64url');
-export async function bindNotes(env) {
+export async function bindNotes(env, filename = ':memory:') {
   const {DatabaseSync} = await import('node:sqlite');
-  const database = new DatabaseSync(':memory:');
+  const database = new DatabaseSync(filename);
   const library = new NoteLibrary({storage:{
     sql:{exec(query,...bindings) {
       const statement = database.prepare(query);
@@ -25,10 +25,11 @@ export async function bindNotes(env) {
   env.NOTES={idFromName:id=>id,get:()=>library};
 }
 const sha=value=>createHash('sha1').update(value).digest('hex');
-export function fixture(){
+export function fixture(initialFiles){
   const kv=new Map(), blobs=new Map(), trees=new Map(), commits=new Map();let sequence=0;
   let files=new Map([['_posts/2026-08-18-first-post.md','---\nlayout: post\ntitle: 原有文章\ndate: 2026-08-18\ntags: [随笔]\ncustom: 保留\n---\n\n原有正文。\n']]);
   function treeFor(source){return [...source].map(([path,content])=>{const id=sha(content);blobs.set(id,content);return {path,sha:id,type:'blob',mode:'100644'};});}
+  if (initialFiles) files = new Map(initialFiles);
   const initialTree=treeFor(files);trees.set('initial-tree',initialTree);let head=sha('initial');commits.set(head,{tree:{sha:'initial-tree'},parents:[]});
   const env={SITE_ORIGIN:'http://127.0.0.1:18764',ADMIN_URL:'http://127.0.0.1:18764/admin/',ADMIN_LOGIN:'alt-IGH',ADMIN_ID:'294467295',REPO_OWNER:'alt-IGH',REPO_NAME:'alt-IGH.github.io',REPO_BRANCH:'main',GITHUB_WRITE_TOKEN:'test-only',GITHUB_CLIENT_ID:'test-client',GITHUB_CLIENT_SECRET:'test-only',AUTH:{async get(k){return kv.get(k)||null;},async put(k,v){kv.set(k,v);},async delete(k){kv.delete(k);}}};
   const logs=[];

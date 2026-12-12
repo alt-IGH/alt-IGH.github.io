@@ -16,11 +16,12 @@ admin: true
   <link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}?v=journal">
   <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}?v=journal">
   <link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}?v=journal">
+  <link rel="stylesheet" href="{{ '/assets/css/link-manager.css' | relative_url }}">
   <script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/toastui-editor-all.min.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/purify.min.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/toastui-editor-zh-cn.min.js' | relative_url }}"></script>
-  <script type="module" src="{{ '/assets/js/admin.js' | relative_url }}?v=journal"></script>
+  <script type="module" src="{{ '/assets/js/admin.js' | relative_url }}?v=space"></script>
 </head>
 <body class="admin-page">
   {% include site-header.html %}
@@ -34,7 +35,7 @@ admin: true
     <section id="login" hidden>
       <header class="masthead"><h1>管理员登录</h1></header>
       <div class="login-body">
-        <p>登录后可以写随手记、管理文章和恢复本地草稿。</p>
+        <p>登录后可以写随手记、管理文章与首页链接、恢复本地草稿。</p>
         <button id="signin" class="primary" type="button">使用 GitHub 管理员登录</button>
         <p id="configuration" class="muted" role="status"></p>
       </div>
@@ -43,7 +44,10 @@ admin: true
     <section id="library" hidden>
       <header class="masthead library-head">
         <h1>文章管理</h1>
-        <button id="new" class="primary" type="button">新建文章</button>
+        <div class="library-actions">
+          <button id="manage-links" type="button">首页链接</button>
+          <button id="new" class="primary" type="button">新建文章</button>
+        </div>
       </header>
       <div class="library-tools">
         <div class="library-tabs" role="group" aria-label="文章筛选">

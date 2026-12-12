@@ -1,8 +1,12 @@
-<link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}?v=journal">
+<link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}?v=space">
+{% if page.url == '/' %}
+<link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/link-manager.css' | relative_url }}">
+{% endif %}
 <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}?v=journal">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="2deeed77-89cf-445b-a9f3-285816f70b9d"></script>
 <script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script>
-<script id="blog-admin-entry" type="module" src="{{ '/assets/js/admin-entry.js' | relative_url }}?v=journal" data-admin-url="{{ '/admin/' | relative_url }}" data-post-path="{{ page.path | escape }}"></script>
+<script id="blog-admin-entry" type="module" src="{{ '/assets/js/admin-entry.js' | relative_url }}?v=space" data-admin-url="{{ '/admin/' | relative_url }}" data-post-path="{{ page.path | escape }}"></script>
 {% if page.collection == 'posts' %}
 <script defer src="{{ '/assets/js/article-analytics.js' | relative_url }}"></script>
 {% endif %}

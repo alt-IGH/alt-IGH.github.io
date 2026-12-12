@@ -5,45 +5,43 @@ const adminUrl = script.dataset.adminUrl;
 const nav = document.querySelector('.blog-admin-entry');
 const host = document.getElementById('quick-note');
 const list = document.getElementById('home-posts');
-const desktop = matchMedia('(min-width: 800px) and (pointer: fine)');
-let liveToken, version = 0, composer, noteToggle;
+const noteToggle = document.querySelector('.note-toggle');
+let liveToken, version = 0, composer;
 
-function showNoteToggle() {
-  if (noteToggle) return;
-  noteToggle = document.createElement('button');
-  noteToggle.type = 'button';
-  noteToggle.className = 'blog-admin-action note-toggle';
-  noteToggle.setAttribute('aria-controls', 'quick-note');
-  noteToggle.setAttribute('aria-expanded', 'false');
-  noteToggle.textContent = '随手记';
-  noteToggle.onclick = () => {
-    const open = noteToggle.getAttribute('aria-expanded') !== 'true';
-    noteToggle.setAttribute('aria-expanded', String(open));
-    noteToggle.textContent = open ? '收起随手记' : '随手记';
-    if (!open || composer) {
-      host.hidden = !open;
-      if (open) window.dispatchEvent(new Event('resize'));
-    } else {
-      host.hidden = false;
-      host.textContent = '正在打开随手记…';
-      detectAdmin();
-    }
-  };
-  nav.insertBefore(noteToggle, nav.querySelector('a'));
+function setNoteOpen(open) {
+  noteToggle.setAttribute('aria-expanded', String(open));
+  noteToggle.querySelector('span').textContent = open ? '收起' : '随手记';
+  host.hidden = !open;
 }
 
-const wantsNote = () => desktop.matches || noteToggle?.getAttribute('aria-expanded') === 'true';
-
-function closeComposer() {
-  composer?.dispose();
-  composer = null;
-  if (host) host.hidden = true;
-}
+noteToggle?.addEventListener('click', async () => {
+  const open = host.hidden;
+  setNoteOpen(open);
+  if (!open) return;
+  if (composer) {
+    window.dispatchEvent(new Event('resize'));
+    composer.focus();
+    return;
+  }
+  host.textContent = '正在打开随手记…';
+  const token = liveToken;
+  try {
+    const {openQuickNote} = await import('./quick-note.js?v=space');
+    if (host.hidden || composer || token !== sessionToken()) return;
+    composer = openQuickNote(host, nav.querySelector('.admin-identity').textContent, attachEditLinks);
+  } catch {
+    host.textContent = '随手记暂时无法加载，请刷新后重试。';
+  }
+});
 
 function clearAdmin() {
   document.querySelectorAll('.blog-admin-action').forEach(action => action.remove());
-  noteToggle = null;
-  closeComposer();
+  if (noteToggle) {
+    noteToggle.hidden = true;
+    setNoteOpen(false);
+    composer?.dispose();
+    composer = null;
+  }
 }
 
 function actionLink(label, href) {
@@ -63,8 +61,35 @@ function attachEditLinks(root) {
     const remove = actionLink('删除', adminUrl + '?delete=' + path);
     edit.setAttribute('aria-label', '编辑 ' + title);
     remove.setAttribute('aria-label', '删除 ' + title);
-    row.querySelector('.post-actions').append(edit, remove);
+    const actions = row.querySelector('.post-actions');
+    if (!host) {
+      actions.append(edit, remove);
+      continue;
+    }
+    const menu = document.createElement('details');
+    menu.className = 'blog-admin-action';
+    menu.name = 'article-actions';
+    const trigger = document.createElement('summary');
+    trigger.setAttribute('aria-label', '管理 ' + title);
+    trigger.textContent = '···';
+    const links = document.createElement('div');
+    links.append(edit, remove);
+    menu.append(trigger, links);
+    actions.append(menu);
   }
+}
+
+if (host) {
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.post-actions')) list.querySelector('details[open]')?.removeAttribute('open');
+  });
+  list.addEventListener('keydown', event => {
+    const menu = event.target.closest('details[open]');
+    if (menu && event.key === 'Escape') {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
 }
 
 async function detectAdmin() {
@@ -91,29 +116,13 @@ async function detectAdmin() {
       nav.prepend(identity, action);
     }
     if (list) attachEditLinks(list);
-    if (host) showNoteToggle();
-    if (host && wantsNote() && !composer) {
-      const {openQuickNote} = await import('./quick-note.js?v=journal');
-      if (turn !== version || token !== sessionToken() || !wantsNote()) return;
-      composer = openQuickNote(host, user.login, attachEditLinks);
-    }
+    if (noteToggle) noteToggle.hidden = false;
   } catch (error) {
     if (turn !== version) return;
     if (error.status === 401) clearAdmin();
-    else if (host && wantsNote() && nav.querySelector('.admin-identity') && !composer) {
-      host.textContent = '随手记暂时无法加载，请刷新后重试。';
-      host.hidden = false;
-    }
   }
 }
 
-desktop.addEventListener('change', () => {
-  if (host && composer) {
-    host.hidden = !wantsNote();
-    if (!host.hidden) window.dispatchEvent(new Event('resize'));
-  }
-  else detectAdmin();
-});
 window.addEventListener('storage', event => {
   if (event.key === sessionKey || event.key === null) detectAdmin();
 });
