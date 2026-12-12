@@ -55,17 +55,44 @@ img { max-width: 100%; height: auto; }
 .site-main { flex: 1; outline: none; }
 
 /* The canvas sits above the paper and behind all page content. */
-.fiber-field {
+.fiber-field, .garden-field {
   position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1;
   pointer-events: none;
 }
-.fiber-toggle {
-  position: fixed; right: clamp(7px, 3vw - 16px, 24px); bottom: 24px; z-index: 5;
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border-radius: 50%; border-color: var(--line); color: var(--muted);
+.paper-effects {
+  position: fixed; right: 24px; bottom: 76px; z-index: 5;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 9px; width: max-content;
 }
-.fiber-toggle .icon { width: 19px; height: 19px; stroke-width: 1.35; }
-.fiber-toggle:hover { color: var(--ink); border-color: #bcbcb9; }
+.paper-effects button {
+  box-shadow: 0 2px 8px #364d320d;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; border-radius: 18px; border-color: var(--line); color: var(--muted);
+  padding: 0 12px; font-size: .8rem;
+}
+.paper-effects .icon { width: 19px; height: 19px; stroke-width: 1.35; }
+.paper-effects button:hover { color: var(--ink); border-color: #bcbcb9; }
+.paper-effects .fiber-toggle { width: 32px; padding: 0; }
+.paper-effects .garden-toggle[aria-pressed="true"] {
+  background: var(--ink); color: var(--paper); border-color: var(--ink);
+}
+#garden-help, .garden-full {
+  position: absolute; right: 0; bottom: calc(100% + 10px); white-space: nowrap;
+  display: grid; grid-template-columns: repeat(2, auto); gap: 2px 14px;
+  border-radius: 8px; padding: 6px 12px; border: 1px solid var(--line);
+  background: var(--paper); color: #555; font-size: .78rem;
+  pointer-events: none;
+}
+#garden-help { opacity: 0; transition: opacity .2s; }
+.garden-full { z-index: 1; }
+.garden-toggle[aria-pressed="true"] + #garden-help { animation: garden-tip 5s both; }
+@keyframes garden-tip {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.paper-effects .garden-toggle:is(:hover, :focus-visible) + #garden-help { opacity: 1; animation: none; }
+html.plantable, html.plantable body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg fill='white' stroke='%23222222' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M10 18Q16 9 19 6M14 12Q8 10 8 5Q14 6 14 12M16 10Q19 3 24 3Q23 9 16 10Z'/%3E%3Ccircle cx='8' cy='20' r='2.4'/%3E%3C/g%3E%3C/svg%3E") 8 20, crosshair;
+}
 .fiber-toggle[aria-pressed="true"] .fiber-slash { display: none; }
 .fiber-slash { stroke-width: 1.7; }
 

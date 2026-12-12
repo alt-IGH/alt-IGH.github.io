@@ -1,63 +1,10 @@
-// Only mount on the site's desktop layout with a mouse or trackpad.
-// iPadOS can report a desktop platform when a trackpad is connected.
-const desktop = matchMedia('(min-width: 701px) and (hover: hover) and (pointer: fine)');
-const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent)
-  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const key = 'journal-fibers';
+import { textZones as zones, updateMask } from './paper-mask.js';
 const linkRange = 64;
-let enabled = true;
-let button;
-let stop;
-
-function sync() {
-  if (!desktop.matches) {
-    button?.remove();
-    button = null;
-  } else {
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'fiber-toggle';
-      button.setAttribute('aria-label', '纤维动画');
-      button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 14 8 5l9 2 4 9-10 3-8-5 14-7-6 12L8 5"/>
-        <path class="fiber-slash" d="M4 3l16 18"/>
-      </svg>`;
-      button.onclick = () => {
-        enabled = !enabled;
-        try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch {}
-        sync();
-      };
-      document.body.append(button);
-    }
-    button.title = enabled ? '关闭纤维动画' : '开启纤维动画';
-    button.setAttribute('aria-pressed', String(enabled));
-  }
-  if (button && enabled && !document.hidden) {
-    stop ??= animate();
-  } else {
-    stop?.();
-    stop = null;
-  }
-}
-
-if (!mobile) {
-  try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
-  desktop.addEventListener('change', sync);
-  document.addEventListener('visibilitychange', sync);
-  window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) {
-      enabled = event.newValue !== 'off';
-      sync();
-    }
-  });
-  sync();
-}
 
 const random = (low, high) => low + Math.random() * (high - low);
 const smooth = t => t * t * (3 - 2 * t);
 
-function animate() {
+export function animateFibers() {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -66,9 +13,6 @@ function animate() {
   document.body.append(canvas);
 
   const mask = document.createElement('canvas');
-  const zones = '.header-inner, .site-footer, .journal-intro, .space-links, .archive, #quick-note, ' +
-    '.journal-pages :is(.index-header, h3, .post-row-date, .post-actions, .index-archive-link, .index-message), ' +
-    '.reading-width, .journal-cover, #login, #library, #writing';
   let width, height, frame, last, time = 0;
   const particles = [];
   let collected = 0;
@@ -79,35 +23,6 @@ function animate() {
   const list = document.querySelector('.journal-pages .post-list');
   const changes = new MutationObserver(() => { refreshMask = true; });
   if (list) changes.observe(list, { childList: true, subtree: true, attributeFilter: ['hidden'] });
-
-  // A small, cached alpha map fades both particles and continuous strokes
-  // through the same soft margin, even when a thread crosses the text.
-  function updateMask() {
-    const scale = 8;
-    const w = mask.width = Math.ceil(width / scale);
-    const h = mask.height = Math.ceil(height / scale);
-    const layer = mask.getContext('2d');
-    const pixels = layer.createImageData(w, h);
-    const feather = Math.min(78, width * .07);
-    for (const zone of document.querySelectorAll(zones)) {
-      const { left, top, right, bottom } = zone.getBoundingClientRect();
-      if (left === right || top === bottom || bottom < -feather || top > height + feather) continue;
-      const start = Math.max(0, Math.floor((left - feather) / scale));
-      for (let j = Math.max(0, Math.floor((top - feather) / scale)); j < h && j * scale < bottom + feather; j++) {
-        const y = (j + .5) * scale;
-        const dy = Math.max(top - y, y - bottom, 0);
-        for (let i = start; i < w && i * scale < right + feather; i++) {
-          const x = (i + .5) * scale;
-          const dx = Math.max(left - x, x - right, 0);
-          const fade = smooth(Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / feather));
-          const index = (j * w + i) * 4 + 3;
-          pixels.data[index] = Math.max(pixels.data[index], 225 * fade);
-        }
-      }
-    }
-    layer.putImageData(pixels, 0, 0);
-    refreshMask = false;
-  }
 
   function fit() {
     width = Math.max(1, canvas.clientWidth);
@@ -216,7 +131,10 @@ function animate() {
     const dt = Math.min(elapsed / 1000, .05);
     time += dt;
     if (resize) fit();
-    if (refreshMask) updateMask();
+    if (refreshMask) {
+      updateMask(mask, width, height, zones);
+      refreshMask = false;
+    }
     ctx.clearRect(0, 0, width, height);
     move(dt, elapsed);
     weave();
