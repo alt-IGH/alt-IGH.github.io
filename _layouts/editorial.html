@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>
   <meta name="description" content="{{ page.description | default: site.description | escape }}">
+  <link rel="alternate" type="application/atom+xml" title="{{ site.author | escape }} · {{ site.description | escape }}" href="{{ '/feed.xml' | relative_url }}">
+  <link rel="icon" href="{{ '/assets/journal.svg' | relative_url }}">
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   {% include head-custom.html %}
 </head>
@@ -14,7 +16,8 @@
     {{ content }}
   </main>
   <footer class="shell site-footer">
-    <span>{{ site.title | escape }} <span class="footer-author">/ {{ site.author | escape }}</span></span>
+    <span>© {{ site.time | date: '%Y' }} {{ site.author | escape }}</span>
+    <a href="{{ '/feed.xml' | relative_url }}">RSS 订阅</a>
     <a href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
   </footer>
 </body>

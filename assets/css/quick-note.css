@@ -1,24 +1,32 @@
-#quick-note { margin-block: 24px 0; border-bottom: 1px solid var(--line); }
-.quick-note-panel {
-  display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
-  gap: 16px;
-  padding-bottom: 18px;
-  font-size: .875rem;
+#quick-note { padding-bottom: 32px; }
+.quick-note-panel { font-size: .86rem; }
+.quick-note-heading, .quick-note-meta, .quick-note-controls, .quick-note-actions {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }
-.quick-note-panel h2 { font-size: 1.45rem; letter-spacing: -.035em; line-height: 1.24; }
-.quick-note-panel .quick-note-heading button { margin-top: 10px; }
-.quick-note-panel label { display: block; color: var(--muted); }
-.quick-note-panel #quick-note-title { width: 100%; margin: 4px 0 10px; font-weight: 650; }
-.quick-note-panel .toastui-editor-md-container .ProseMirror, .quick-note-panel .toastui-editor-ww-container .ProseMirror { overflow-wrap: anywhere; }
-.quick-note-panel .quick-note-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); margin-top: 7px; }
-.quick-note-panel .quick-note-controls { display: flex; justify-content: space-between; align-items: start; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.quick-note-heading { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.quick-note-heading button { padding: 7px 0; border: none; color: #555; background: none; }
+.quick-note-heading button:hover, .quick-note-controls summary:hover { text-decoration: underline; }
+.quick-note-panel #quick-note-title {
+  width: 100%; padding: 0; margin: 13px 0; border: none; border-radius: 0; font-size: 1.075rem; font-weight: 500;
+}
+.quick-note-panel .ProseMirror { overflow-wrap: anywhere; }
+.quick-note-meta { color: var(--muted); margin-top: 8px; font-size: .8rem; }
+.quick-note-meta [data-status] { text-align: right; overflow-wrap: anywhere; }
+.quick-note-controls { align-items: start; flex-wrap: wrap; margin-top: 10px; }
 .quick-note-controls details { flex: 1 1 250px; min-width: 0; padding-top: 6px; }
-.quick-note-actions { margin-inline-start: auto; }
-.quick-note-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick-note-actions { margin-inline-start: auto; flex-wrap: wrap; }
 .quick-note-panel [data-library] { margin: 8px 0 0; padding: 0; list-style: none; }
-.quick-note-panel [data-library] li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-block: 6px; border-top: 1px solid var(--line); }
-.quick-note-panel [data-library] li button:first-child { text-align: start; overflow-wrap: anywhere; border-color: transparent; }
+.quick-note-panel [data-library] li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center; gap: 12px; padding-block: 6px; border-top: 1px solid var(--line);
+}
+.quick-note-panel [data-library] li button:first-child { text-align: start; padding-inline: 0; overflow-wrap: anywhere; border-color: transparent; }
 .quick-note-panel [data-library] span, .quick-note-panel [data-notice] { color: var(--muted); }
-.quick-note-panel [data-notice]:not(:empty) { margin-top: 10px; padding: 8px 10px; border-left: 2px solid var(--ink); background: var(--wash); }
-@media (max-width: 799px), (pointer: coarse) { #quick-note { display: none; } }
+.quick-note-panel [data-notice]:not(:empty) { margin-top: 10px; padding: 8px 10px; border-radius: 7px; background: var(--wash); }
+@media (max-width: 680px) {
+  .quick-note-panel .toastui-editor-defaultUI-toolbar { padding-inline: 3px; }
+  .quick-note-controls summary { padding-block: 5px; }
+  .quick-note-actions { width: 100%; gap: 5px; }
+  .quick-note-actions button { flex: 1; padding-inline: 4px; }
+  .quick-note-meta [data-words] { flex: none; }
+}

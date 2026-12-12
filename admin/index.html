@@ -10,32 +10,38 @@ admin: true
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="{{ '/assets/journal.svg' | relative_url }}">
   <title>文章管理 · {{ site.title | escape }}</title>
   <link rel="stylesheet" href="{{ '/assets/vendor/toastui-editor.min.css' | relative_url }}">
-  <link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}">
-  <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}">
-  <link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/blog-writing.css' | relative_url }}?v=journal">
+  <link rel="stylesheet" href="{{ '/assets/css/article-content.css' | relative_url }}?v=journal">
+  <link rel="stylesheet" href="{{ '/assets/css/admin.css' | relative_url }}?v=journal">
   <script defer src="{{ '/assets/js/admin-config.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/toastui-editor-all.min.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/purify.min.js' | relative_url }}"></script>
   <script defer src="{{ '/assets/vendor/toastui-editor-zh-cn.min.js' | relative_url }}"></script>
-  <script type="module" src="{{ '/assets/js/admin.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/assets/js/admin.js' | relative_url }}?v=journal"></script>
 </head>
 <body class="admin-page">
   {% include site-header.html %}
   <main id="main-content" class="shell admin-main" tabindex="-1">
     <p id="admin-loading" class="admin-status" role="status">正在加载管理页…</p>
     <noscript><p>请启用 JavaScript 以使用文章管理。</p></noscript>
+    <div id="messages">
+      <div id="deployment" class="admin-status" role="status"></div>
+      <p id="notice" class="admin-status" role="status"></p>
+    </div>
     <section id="login" hidden>
-      <header class="masthead masthead-small"><h1>管理员登录</h1></header>
+      <header class="masthead"><h1>管理员登录</h1></header>
       <div class="login-body">
-        <p>登录后可写作、管理已发布文章和恢复本地草稿。</p>
+        <p>登录后可以写随手记、管理文章和恢复本地草稿。</p>
         <button id="signin" class="primary" type="button">使用 GitHub 管理员登录</button>
         <p id="configuration" class="muted" role="status"></p>
       </div>
+      {% include landscape.html %}
     </section>
     <section id="library" hidden>
-      <header class="masthead masthead-small library-head">
+      <header class="masthead library-head">
         <h1>文章管理</h1>
         <button id="new" class="primary" type="button">新建文章</button>
       </header>
@@ -45,6 +51,7 @@ admin: true
           <button id="drafts" type="button" aria-pressed="false">本地草稿 <span id="draft-count"></span></button>
         </div>
         <label class="search-field">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
           <span class="sr-only">搜索文章</span>
           <input id="search" type="search" placeholder="搜索标题或正文">
         </label>
@@ -83,8 +90,7 @@ admin: true
         <span>图片可粘贴或拖入 · Ctrl / ⌘ + S 保存草稿</span>
       </footer>
     </section>
-    <div id="deployment" class="admin-status" role="status"></div>
-    <p id="notice" class="admin-status" role="status"></p>
+
   </main>
   <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <form method="dialog">

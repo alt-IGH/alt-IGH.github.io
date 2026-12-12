@@ -3,16 +3,4 @@ layout: editorial
 title: 文章归档
 permalink: /archive/
 ---
-
-<header class="masthead masthead-small">
-  <h1>{{ page.title | escape }}</h1>
-  <dl class="masthead-meta">
-    <div><dt>文章总数</dt><dd>{{ site.posts | size }} 篇</dd></div>
-    {% assign first = site.posts | last %}
-    {% if first %}
-    <div><dt>起始年份</dt><dd>{{ first.date | date: '%Y' }}</dd></div>
-    {% endif %}
-  </dl>
-</header>
-
 {% include post-index.html archive=true %}

@@ -8,6 +8,9 @@ let user, editor, current, list=[], drafts=[], tab='published', suppress=false, 
 const notice=(message)=>{$('notice').textContent=message;};
 const show=id=>{
   $('admin-loading').hidden=true;
+  const messages = $('messages');
+  if (id === 'writing') document.querySelector('.writing-actions').append(messages);
+  else $('admin-loading').after(messages);
   for(const name of ['login','library','writing']) $(name).hidden=name!==id;
 };
 async function request(path, options={}) {
@@ -16,7 +19,7 @@ async function request(path, options={}) {
 }
 function hideAdmin(){
   user=null;current=null;editor?.setMarkdown('');$('identity').textContent='';$('logout').hidden=true;
-  generation++;clearTimeout(pollTimer);show('login');
+  generation++;clearTimeout(pollTimer);setFocusMode(false);$('deployment').textContent='';show('login');
 }
 window.addEventListener('storage',event=>{if(event.key===sessionKey && !sessionToken())hideAdmin();});
 function dbOpen(){return new Promise((resolve,reject)=>{const r=indexedDB.open('blog-private-writing',1);r.onupgradeneeded=()=>r.result.createObjectStore('drafts',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
@@ -65,7 +68,7 @@ function render(){
   $('post-count').textContent=list.length;
   $('published').setAttribute('aria-pressed',String(tab==='published'));$('drafts').setAttribute('aria-pressed',String(tab==='drafts'));
   const q=$('search').value.toLocaleLowerCase();const items=(tab==='drafts'?drafts:list).filter(p=>(p.title+'\n'+p.body+'\n'+(p.path||'')).toLocaleLowerCase().includes(q)).sort(tab==='drafts'?(a,b)=>b.updated-a.updated:comparePublication);
-  $('list').replaceChildren();$('library-note').textContent=tab==='drafts'?'草稿和图片仅在此浏览器保存。清除网站数据会移除它们，请定期导出。':'发布后需要等待 GitHub Pages 构建完成；搜索包含标题和正文。';
+  $('list').replaceChildren();$('library-note').textContent=tab==='drafts'?'草稿和图片仅在此浏览器保存。清除网站数据会移除它们，请定期导出。':'发布后，GitHub Pages 需要一点时间更新网站。';
   if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent=q?'没有找到匹配的文章。':'还没有文章，开始写第一篇吧。';$('list').append(p);}
   for(const p of items){const row=document.createElement('article');row.className='article-row';const info=document.createElement('div');const button=document.createElement('button');button.className='open';button.textContent=p.title||'无标题';button.onclick=()=>guard(async()=>{
     if(tab==='drafts')return openPost(p);
@@ -101,6 +104,7 @@ async function pollDeployment(sha,version,attempt=0){
   if(attempt<60)pollTimer=setTimeout(()=>pollDeployment(sha,version,attempt+1),5000);else element.append(' 部署时间较长，请到 GitHub Actions 查看。');
 }
 function resizeTitle(){$('title').style.height='auto';$('title').style.height=$('title').scrollHeight+'px';}
+window.addEventListener('resize',()=>{if(current)resizeTitle();});
 $('title').oninput=()=>{resizeTitle();changed();};$('attrs').oninput=()=>changed();
 $('new').onclick=()=>guard(()=>openPost({body:'',attrs:{layout:'post'}}));
 $('save').onclick=()=>guard(()=>saveDraft(true));$('publish').onclick=()=>guard(publish);

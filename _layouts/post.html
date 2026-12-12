@@ -5,7 +5,14 @@ layout: editorial
   <header class="reading-header">
     <a class="back-link" href="{{ '/' | relative_url }}"><span aria-hidden="true">←</span> 返回首页</a>
     <h1>{{ page.title | default: '无标题' | escape }}</h1>
-    <p class="reading-date">{% include publication-time.html date=page.date %}</p>
+    <div class="reading-meta">
+      <p class="reading-date">{% include publication-time.html date=page.date %}</p>
+      <div class="type-controls" role="group" aria-label="调整正文字号" hidden>
+        <button type="button" aria-label="减小字号" title="减小字号">A−</button>
+        <button type="button" aria-label="恢复默认字号" title="恢复默认字号"><span role="status"></span></button>
+        <button type="button" aria-label="增大字号" title="增大字号">A+</button>
+      </div>
+    </div>
   </header>
   <div class="markdown-body" data-article-content>
     {{ content }}
@@ -21,3 +28,4 @@ layout: editorial
   </nav>
   {% endif %}
 </article>
+<script type="module" src="{{ '/assets/js/reading.js' | relative_url }}"></script>

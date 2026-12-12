@@ -1,14 +1,13 @@
-<section class="post-index" aria-labelledby="index-heading" data-search-url="{{ '/search-index.json' | relative_url }}">
+<section class="post-index{% if include.archive %} archive{% endif %}" aria-labelledby="index-heading" data-search-url="{{ '/search-index.json' | relative_url }}">
   <header class="index-header">
-    <h2 id="index-heading">{% if include.archive %}按时间查找{% else %}最新文章{% endif %}</h2>
-    <p class="index-count" id="home-post-count" role="status">共 {{ site.posts | size }} 篇文章</p>
-    {% unless include.archive %}<a class="index-archive-link" href="{{ '/archive/' | relative_url }}">查看归档 <span aria-hidden="true">↗</span></a>{% endunless %}
-  </header>
-  <div class="index-content">
+    {% if include.archive %}<h1 id="index-heading">文章归档</h1>{% else %}<h2 id="index-heading">全部文章</h2>{% endif %}
+    <span class="index-count" id="home-post-count" role="status">{{ site.posts | size }} 篇</span>
     <div class="index-tools" role="search" aria-label="查找文章" hidden>
       <label class="search-field">
         <span class="sr-only">搜索文章</span>
-        <input type="search" placeholder="搜索标题或正文" data-post-search>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+        <input type="search" placeholder="搜索标题或正文" data-post-search aria-keyshortcuts="/">
+        <kbd aria-hidden="true">/</kbd>
       </label>
       {% if include.archive %}
       <label>
@@ -20,23 +19,30 @@
         <select data-post-month><option value="">所有月份</option></select>
       </label>
       {% endif %}
+      <button type="button" class="sort" data-sort aria-label="切换排序，当前最新在前">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16m-4-4 4 4 4-4M11 5h11m-11 5h8m-6 5h3"/></svg>
+        <span>最新在前</span>
+      </button>
     </div>
-    <p class="index-message" data-index-status role="status" hidden></p>
-    <ul class="post-list" id="home-posts">
-      {% for post in site.posts %}
-      {% assign excerpt = post.excerpt | strip_html | normalize_whitespace | strip | truncate: 120, '…' %}
-      <li class="post-row" data-post-path="{{ post.path | escape }}">
-        <div class="post-row-date">{% include publication-time.html date=post.date %}</div>
-        <div class="post-row-content">
-          <h3><a class="post-title" href="{{ post.url | relative_url }}">{{ post.title | default: '无标题' | escape }}</a></h3>
-          {% if excerpt != '' %}<p class="post-excerpt">{{ excerpt | escape_once }}</p>{% endif %}
-          <div class="post-actions"></div>
-        </div>
-        <a href="{{ post.url | relative_url }}" class="post-arrow" aria-hidden="true" tabindex="-1">↗</a>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="index-message" data-index-empty{% unless site.posts.size == 0 %} hidden{% endunless %}>暂无文章。</p>
-  </div>
+  </header>
+  <p class="index-message" data-index-status role="status" hidden></p>
+  <ul class="post-list" id="home-posts">
+    {% for post in site.posts %}
+    {% assign excerpt = post.excerpt | strip_html | normalize_whitespace | strip | truncate: 140, '…' %}
+    <li class="post-row" data-post-path="{{ post.path | escape }}">
+      <div class="post-row-date">{% include publication-time.html date=post.date %}</div>
+      <div class="post-row-content">
+        <h3><a class="post-title" href="{{ post.url | relative_url }}">{{ post.title | default: '无标题' | escape }}</a></h3>
+        {% if excerpt != '' %}<p class="post-excerpt">{{ excerpt | escape_once }}</p>{% endif %}
+        <div class="post-actions"></div>
+      </div>
+      <svg class="icon post-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="index-message" data-index-empty{% unless site.posts.size == 0 %} hidden{% endunless %}>暂无文章。</p>
+  {% unless include.archive %}
+  <a class="index-archive-link" href="{{ '/archive/' | relative_url }}">按年月浏览归档 →</a>
+  {% endunless %}
 </section>
-<script type="module" src="{{ '/assets/js/post-index.js' | relative_url }}"></script>
+<script type="module" src="{{ '/assets/js/post-index.js' | relative_url }}?v=journal"></script>

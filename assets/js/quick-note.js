@@ -5,11 +5,11 @@ import {imageData, wordCount} from './writing-tools.mjs';
 let editorAssets;
 function loadEditor() {
   if (!editorAssets) {
-    for (const path of ['../vendor/toastui-editor.min.css','../css/quick-note.css']) {
+    for (const path of ['../vendor/toastui-editor.min.css','../css/quick-note.css?v=journal']) {
       const style = document.createElement('link');
       style.rel = 'stylesheet';
       style.href = new URL(path,import.meta.url);
-      const sharedStyles = document.querySelector('link[href$="/article-content.css"]');
+      const sharedStyles = document.querySelector('link[href*="/article-content.css"]');
       if (sharedStyles && path.includes('/vendor/')) sharedStyles.before(style);
       else document.head.append(style);
     }
@@ -64,8 +64,8 @@ export function openQuickNote(host, login, attachEditLinks) {
         <button type="button" data-new>新建随手记</button>
       </header>
       <div>
-        <label for="quick-note-title">标题（选填）</label>
-        <input id="quick-note-title" type="text" maxlength="200">
+        <label for="quick-note-title" class="sr-only">标题（选填）</label>
+        <input id="quick-note-title" type="text" placeholder="标题（选填）" maxlength="200">
         <div data-editor></div>
         <div class="quick-note-meta"><span data-words>0 字 / 词</span><span data-status role="status">正在加载…</span></div>
         <div class="quick-note-controls">
@@ -374,7 +374,7 @@ export function openQuickNote(host, login, attachEditLinks) {
       editor = new toastui.Editor({
         el:get('editor'),height:'auto',minHeight:'145px',initialEditType:'wysiwyg',
         previewStyle:'tab',plugins:[editorLineBreaks],language:'zh-CN',usageStatistics:false,
-        autofocus:false,placeholder:'直接写正文，支持 Markdown、粘贴和拖入图片',
+        autofocus:false,placeholder:'写下此刻的想法…',
         customHTMLSanitizer:html=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}),
         toolbarItems:[['heading','bold','italic'],['ul','ol','quote'],['image','link','code','codeblock']],
         hooks:{addImageBlobHook:async(blob,callback)=>{

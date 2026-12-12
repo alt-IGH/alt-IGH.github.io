@@ -19,6 +19,8 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
   '.json': 'application/json'
 };
 let failSearch = false;
@@ -65,6 +67,19 @@ try {
   const dates = await rows.locator('time').evaluateAll(elements => elements.map(time => Date.parse(time.dateTime)));
   assert.deepEqual(dates, [...dates].sort((a, b) => b - a));
   await capture('editorial-home-desktop');
+  assert.equal(await page.locator('img').evaluateAll(images => images.every(img => img.naturalWidth > 0)), true);
+  const paths = () => rows.evaluateAll(items => items.map(row => row.dataset.postPath));
+  const original = await paths();
+  await page.locator('[data-sort]').click();
+  const ordered = original.map((path,i) => ({path,date:dates[i]})).sort((a,b) => a.date - b.date);
+  assert.deepEqual(await paths(), ordered.map(p => p.path));
+  await page.locator('[data-sort]').click();
+  assert.deepEqual(await paths(), original);
+  await page.locator('[data-random]').click();
+  await visible('[data-article-content]');
+  await page.goBack();
+  await page.keyboard.press('/');
+  await page.locator('[data-post-search]:focus').waitFor();
 
   const bodies = JSON.parse(await readFile(resolve(build, 'search-index.json'), 'utf8'));
   const summaries = (await rows.locator('h3, .post-excerpt').allTextContents()).join(' ');
@@ -77,6 +92,9 @@ try {
     const visible = document.querySelectorAll('.post-row:not([hidden])').length;
     return visible > 0 && visible < total;
   }, total);
+  await visible('.post-row:not([hidden]) .search-match mark');
+  assert.equal(await page.locator('.post-row:not([hidden]) .search-match mark').first().textContent(), phrase);
+  await capture('editorial-search');
   await search.fill('no-results-zh-677514');
   await visible('[data-index-empty]');
   await search.clear();
@@ -87,6 +105,11 @@ try {
   await visible('[data-article-content]');
   assert.ok((await page.locator('.reading').boundingBox()).width <= 750);
   await capture('editorial-article-desktop');
+  await page.getByRole('button', {name:'增大字号'}).click();
+  await page.reload();
+  assert.equal(await page.locator('.type-controls span').textContent(), '18');
+  await page.getByRole('button', {name:'恢复默认字号'}).click();
+  assert.equal(await page.locator('.type-controls span').textContent(), '17');
   await page.getByRole('link', {name: /上一篇|下一篇/}).first().click();
   assert.notEqual(new URL(page.url()).pathname, article);
   await page.getByRole('link', {name: /返回首页/}).click();
@@ -99,6 +122,8 @@ try {
   const filteredDates = await page.locator('.post-row:not([hidden]) time').evaluateAll(elements => elements.map(time => time.dateTime));
   assert.ok(filteredDates.length && filteredDates.every(date => date.startsWith(selected)));
   await capture('editorial-archive-desktop');
+  await page.reload();
+  assert.equal((await year.inputValue()) + '-' + (await month.inputValue()), selected);
   failSearch = true;
   await page.getByRole('searchbox').fill('篝火');
   await visible('[data-index-status]');
@@ -124,6 +149,23 @@ try {
   await page.setViewportSize({width: 390, height: 844});
   assert.equal(await page.locator('#quick-note').isVisible(), false);
   assert.equal(await rows.first().getByRole('link', {name: /^删除 /}).isVisible(), true);
+  await page.getByRole('button', {name:'随手记',exact:true}).click();
+  await visible('#quick-note section:not([inert])');
+  await capture('editorial-quick-mobile');
+  assert.equal(await overflow(), false);
+  await page.reload();
+  await page.getByRole('button', {name:'随手记',exact:true}).click();
+  await visible('#quick-note section:not([inert])');
+  await capture('editorial-quick-fresh');
+  assert.equal(await overflow(), false);
+  const noteBody = page.getByRole('textbox', {name:'随手记正文'});
+  await noteBody.fill('小屏随手记');
+  await page.getByText('草稿已同步').waitFor();
+  await page.getByRole('button', {name:'收起随手记'}).click();
+  await page.getByRole('button', {name:'随手记',exact:true}).click();
+  assert.match(await noteBody.innerText(), /小屏随手记/);
+  await page.setViewportSize({width:320, height:700});
+  assert.equal(await overflow(), false);
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto(origin + '/admin/?new=1');
   const editor = page.locator('.toastui-editor-ww-container [contenteditable=true]').first();
@@ -137,10 +179,18 @@ try {
   await page.setViewportSize({width: 390, height: 844});
   await page.reload();
   await editor.waitFor();
+  await capture('editorial-editor-mobile');
+  const more = page.locator('#editor .toastui-editor-toolbar-icons.more');
+  await more.click();
+  await capture('editorial-more');
+  assert.equal(await overflow(), false);
+  await more.click();
   await page.locator('.toastui-editor-mode-switch').getByText('Markdown', {exact: true}).click();
   await page.locator('.toastui-editor-md-container [contenteditable=true]').first().waitFor();
   assert.equal(await overflow(), false);
   await page.getByRole('button', {name: /所有文章/}).click();
+  await visible('#library');
+  await capture('editorial-library-mobile');
   await page.getByRole('button', {name: /本地草稿/}).click();
   await page.getByRole('button', {name: '编辑验收'}).waitFor();
   await page.getByRole('button', {name: '移除草稿'}).click();

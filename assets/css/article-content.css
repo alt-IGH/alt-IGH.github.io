@@ -1,25 +1,28 @@
 /* Keep published Markdown and the editing surfaces in the same type system. */
 .markdown-body, .toastui-editor-contents, .toastui-editor-ww-container .ProseMirror {
-  font: clamp(1rem, 1.4vw, 1.125rem)/1.83 var(--sans);
-  color: #000;
+  font: 1.0625rem/1.9 var(--sans);
+  color: #292929;
   overflow-wrap: anywhere;
 }
+.markdown-body p { text-wrap: pretty; line-break: strict; }
 .markdown-body > * + * { margin-top: 1.15em; }
-.markdown-body > p + p { margin-top: 1.83em; }
-.markdown-body :is(h1, h2, h3, h4, h5, h6) { margin-block: 1.55em .5em; font-weight: 780; line-height: 1.25; letter-spacing: -.035em; }
+.markdown-body > p + p { margin-top: 1.9em; }
+.markdown-body :is(h1, h2, h3, h4, h5, h6) { margin-block: 1.55em .5em; font-weight: 600; line-height: 1.5; }
 .markdown-body > :first-child { margin-top: 0; }
-.markdown-body :is(h1, h2) { font-size: 1.7em; }
-.markdown-body h3 { font-size: 1.35em; }
+.markdown-body :is(h1, h2) { font-size: 1.32em; }
+.markdown-body h3 { font-size: 1.16em; }
 .markdown-body :is(h4, h5, h6) { font-size: 1.1em; }
 .markdown-body ul, .markdown-body ol { padding-inline-start: 1.6em; }
 .markdown-body li + li { margin-top: .3em; }
 .markdown-body li p + p, .markdown-body blockquote p + p { margin-top: .8em; }
 .markdown-body blockquote, .toastui-editor-contents blockquote {
   margin-inline: 0;
-  border-inline-start: 3px solid var(--ink);
+  border-inline-start: 2px solid #ccc;
   padding: .15em 0 .15em 1em;
   color: var(--muted);
 }
+.markdown-body a { text-decoration: underline; text-decoration-color: #aaa; }
+.markdown-body a:hover { text-decoration-color: currentColor; }
 .markdown-body hr { border: 0; border-top: 1px solid var(--line); }
 .markdown-body code, .toastui-editor-contents code { font: .86em/1.65 var(--mono); background: #ededed; color: #000; border-radius: 0; padding: .14em .27em; }
 .markdown-body div.highlighter-rouge pre { margin: 0; }
@@ -41,18 +44,18 @@
 
 .toastui-editor-contents p { color: inherit; font: inherit; margin: 0; }
 .toastui-editor-contents p :not(code) { line-height: inherit; }
-.toastui-editor-md-preview .toastui-editor-contents p + p { margin-top: 1.83em; }
+.toastui-editor-md-preview .toastui-editor-contents p + p { margin-top: 1.9em; }
 .toastui-editor-ww-container .toastui-editor-contents p + p { margin-top: 0; }
-.toastui-editor-defaultUI { border-radius: 0; border-color: var(--line); }
-.toastui-editor-defaultUI-toolbar { border-color: var(--line); border-radius: 0; background: var(--wash); }
+.toastui-editor-defaultUI { border-radius: 9px; border-color: #ddd; }
+.toastui-editor-defaultUI-toolbar { border-color: var(--line); border-radius: 9px 9px 0 0; background: var(--wash); }
 .toastui-editor-defaultUI :is(.tab-item, .toastui-editor-popup, .toastui-editor-dropdown-toolbar, .toastui-editor-context-menu) {
-  border-radius: 0;
+  border-radius: 5px;
   color: var(--ink);
 }
 .toastui-editor-defaultUI :is(.toastui-editor-mode-switch, .toastui-editor-tabs) .tab-item.active { background: var(--ink); color: #fff; }
 .toastui-editor-defaultUI .toastui-editor-md-tab-container .toastui-editor-tabs,
 .toastui-editor-defaultUI .toastui-editor-mode-switch { border-color: var(--line); background: var(--wash); }
-.toastui-editor-defaultUI .toastui-editor-popup { max-width: calc(100vw - 36px); border: 1px solid var(--ink); box-shadow: none; }
+.toastui-editor-defaultUI .toastui-editor-popup { max-width: calc(100vw - 36px); border: 1px solid var(--line); box-shadow: 0 6px 25px #0001; }
 .toastui-editor-defaultUI .toastui-editor-popup :is(.toastui-editor-ok-button, input, button) { border-radius: 0; }
 .toastui-editor-defaultUI .toastui-editor-popup .toastui-editor-ok-button { background: var(--ink); border-color: var(--ink); }
 .toastui-editor-defaultUI .toastui-editor-toolbar-icons { border-radius: 0; }
@@ -62,3 +65,18 @@
 .toastui-editor-defaultUI .toastui-editor-toolbar-icons.active { background-color: #ddd; }
 .toastui-editor-contents a { color: #151515; text-decoration: underline; }
 .toastui-editor-contents :is(h1, h2) { border-color: var(--line); }
+
+/* Toast UI recalculates its groups asynchronously after a hidden editor opens. */
+.toastui-editor-defaultUI-toolbar { overflow-x: auto; scrollbar-width: thin; }
+.toastui-editor-toolbar-group { flex: none; }
+.toastui-editor-defaultUI .toastui-editor-dropdown-toolbar {
+  flex-wrap: wrap; height: auto; max-width: 100%; background: var(--wash);
+}
+.toastui-editor-defaultUI .toastui-editor-mode-switch { border-radius: 0 0 9px 9px; }
+.toastui-editor-defaultUI .toastui-editor-mode-switch .tab-item { background: white; border-color: var(--line); }
+@media (max-width: 680px) {
+  .toastui-editor-defaultUI-toolbar button { margin-inline: 3px; }
+  .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-divider { margin-inline: 6px; }
+  .toastui-editor-ww-container .toastui-editor-contents { padding-inline: 14px; }
+  .toastui-editor-defaultUI .toastui-editor-popup { max-width: calc(100vw - 54px); }
+}

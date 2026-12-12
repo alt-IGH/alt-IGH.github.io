@@ -3,16 +3,18 @@ layout: editorial
 title: 关于
 permalink: /about/
 ---
-
-<header class="masthead masthead-small">
-  <h1>{{ page.title | escape }}</h1>
-  <dl class="masthead-meta">
-    <div><dt>作者</dt><dd>{{ site.author | escape }}</dd></div>
-  </dl>
-</header>
-<div class="reading-width about-copy">
+<article class="reading-width about-copy">
+  <h1>关于</h1>
   <div class="markdown-body">
     <p>这里是 {{ site.author | escape }} 的个人博客，收录平时写下的随笔。</p>
-    <p><a href="{{ '/archive/' | relative_url }}">浏览文章归档 <span aria-hidden="true">↗</span></a></p>
+    {% assign camp = site.posts | where: 'title', '篝火' | first %}
+    {% if camp %}
+    {% include landscape.html %}
+    <blockquote>
+      <p>即使在荒无人烟的山上，人也会逐渐向着篝火前进，不知道从哪来，也不知道到哪去，只是聚在这里。</p>
+      <cite>—— <a href="{{ camp.url | relative_url }}">《篝火》</a></cite>
+    </blockquote>
+    {% endif %}
+    <p><a href="{{ '/archive/' | relative_url }}">浏览全部 {{ site.posts | size }} 篇文章 →</a></p>
   </div>
-</div>
+</article>
